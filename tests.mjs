@@ -1,0 +1,89 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
+import {randomBytes} from 'node:crypto'
+test('empty install through publication, uploads, private preview and crown race',async t=>{
+ const dir=mkdtempSync('./test-')
+ const key=randomBytes(20).toString('hex')
+ const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,STUDIO_KEY:key,DATA_DIR:dir,PORT:'0',DATABASE_URL:'',BLOB_READ_WRITE_TOKEN:'',VERCEL:''},stdio:['ignore','pipe','inherit']})
+ t.after(async()=>{child.kill();await once(child,'exit');rmSync(dir,{recursive:true,force:true})})
+ const base='http://127.0.0.1:'+String((await once(child.stdout,'data'))[0]).trim().split(' ').at(-1)
+ const get=async path=>fetch(base+path)
+ for(const path of ['/','/admin','/studio.js','/app.js','/media.css','/king.png','/duel.js','/match.js','/media.js','/studio.css','/remix.css'])assert.equal((await get(path)).status,200,path)
+ function player(studio=false){
+  let cookie=''
+  return async(op,body={},type)=>{
+   const r=await fetch(base+(studio?'/studio/':'/api/')+op,{method:'POST',headers:{cookie,'content-type':type||'application/json','x-studio':'1'},body:type?body:JSON.stringify(body)})
+   if(r.headers.has('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0]
+   const v=await r.json()
+   if(!r.ok)throw Error(v.error)
+   return v
+  }
+ }
+ const admin=player(true),a=player(),b=player(),c=player()
+ assert.equal((await a('home')).games.length,0)
+ await assert.rejects(admin('list'));await assert.rejects(admin('login',{key:'bad'}))
+ await admin('login',{key})
+ await assert.rejects(admin('upload',Buffer.from('not a valid image stream'),'image/png'))
+ const {today}=await admin('list')
+ const pic=await admin('upload',readFileSync('public/king.png'),'image/png')
+ const cards=[{prompt:'Test',answers:['Test','Alias'],asset:'',seconds:3,effect:'plain'}, {prompt:'',answers:['Fixture'],asset:pic.id,seconds:8,effect:'zoom'}]
+ if(process.env.FIXTURES){
+  for(const [file,type] of [['test.wav','audio/wav'],['test.mp4','video/mp4']]){
+   const fileInfo=await admin('upload',readFileSync(process.env.FIXTURES+'/'+file),type)
+   cards.push({...cards[1],effect:'plain',asset:fileInfo.id})
+  }
+ }
+ const draft=await admin('save',{title:'QA only',date:today,cards})
+ assert.equal((await get('/asset/'+pic.id)).status,404)
+ assert.equal((await admin('preview',draft)).cards.length,cards.length)
+ assert.equal((await a('home')).games.length,0)
+ const future=await admin('publish',{date:'2099-01-01',cards,title:'Future'})
+ await assert.rejects(a('create',{kind:future.id}))
+ const live=await admin('publish',draft)
+ await assert.rejects(admin('publish',{title:'double',cards,date:today}))
+ await assert.rejects(admin('save',draft))
+ assert.equal((await a('home')).games.length,1)
+ for(const q of cards.filter(q=>q.asset)){
+  const r=await fetch(base+'/asset/'+q.asset,{headers:{Range:'bytes=1-7'}})
+  assert.equal(r.status,206);assert.equal((await r.arrayBuffer()).byteLength,7)
+ }
+ const {id}=await a('create',{kind:live.id})
+ const qs=(await a('start',{id,name:'A'})).questions
+ if(process.env.FIXTURES)assert.deepEqual(qs.map(q=>q.type),['text','image','audio','video'])
+ const finish=(p,time)=>p('finish',{id,rows:qs.map(q=>({word:q.answers.at(-1),time,seal:700,end:time}))})
+ assert.equal((await finish(a,2000)).score,qs.length*2000)
+ const f=t=>({t,src:'data:image/jpeg;base64,AAAA'})
+ await a('upload',{id,media:qs.map(()=>({frames:[f(100),f(600)]}))})
+ const champ=(await b('room',{id})).champ.id
+ const start=(p,name)=>p('start',{id,champ,name})
+ assert.equal((await start(b,'B')).rival[0].frames.length,1)
+ await assert.rejects(b('replay',{id}))
+ await start(c,'C')
+ await finish(b,1500)
+ assert.equal((await finish(b,100)).score,qs.length*1500)
+ assert.equal((await finish(c,1700)).won,false)
+ assert.equal((await c('result',{id})).other.name,'A')
+ assert.equal((await b('stamp',{id,stamp:3}))[0].name,'B')
+ assert.equal((await a('result',{id})).stamps[0].stamp,3)
+ assert.equal((await b('replay',{id}))[1][0].frames.length,2)
+ const winner=(await c('room',{id})).champ.id
+ const entrants=Array.from({length:100},()=>player())
+ await Promise.all(entrants.map(p=>p('start',{id,champ:winner})))
+ await Promise.all(entrants.map((p,j)=>finish(p,1400-j*10)))
+ assert.equal((await b('room',{id})).history[0].score,qs.length*400)
+ const d=player(),second=await d('create',{kind:live.id})
+ await d('start',second)
+ await d('finish',{...second,rows:qs.map(()=>({word:'wrong',time:0}))})
+ const r=await b('room',second)
+ assert.equal(r.dailyScore,qs.length*1500)
+ const enter={...second,champ:r.champ.id}
+ await assert.rejects(b('start',enter))
+ assert.equal((await b('reuse',enter)).score,qs.length*1500)
+ await admin('archive',live)
+ assert.equal((await a('home')).games.length,0)
+ assert.equal((await a('result',{id})).cards.length,qs.length)
+ await admin('logout');await assert.rejects(admin('list'))
+})

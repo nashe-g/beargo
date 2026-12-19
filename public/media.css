@@ -1,0 +1,16 @@
+#object{position:absolute;inset:0;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center;isolation:isolate;background:#100f16;border-radius:24px}
+#object>img,#object>video{display:block;width:100%;height:100%;object-fit:contain}
+#object>audio{position:absolute;bottom:25%;width:85%}
+.prompt{font:700 clamp(20px,4.6vh,40px)/1.07 Pop,sans-serif;color:white;text-align:center;padding:5%;letter-spacing:-.045em;overflow-wrap:anywhere;max-height:100%;overflow:auto;text-wrap:balance}
+.prompt.tagline{position:absolute;top:4%;max-width:94%;font-size:clamp(15px,2.4vh,21px);background:#090913cf;padding:9px 15px;border-radius:14px}
+.bars{display:flex;align-items:center;gap:1%;width:82%;height:48%}
+.bars i{flex:1;background:linear-gradient(#bcff60,#70fdeb);border-radius:10px;animation:sound .54s infinite alternate}
+@keyframes sound{to{transform:scaleY(.4)}}
+#object.zoom img{animation:zoom var(--speed) ease-out both}
+#object.blur img{animation:blur var(--speed) linear both}
+#object.shadow img{animation:shadow var(--speed) linear both}
+@keyframes zoom{from{transform:scale(4)}to{transform:scale(1)}}
+@keyframes blur{from{filter:blur(26px)}to{filter:blur(0)}}
+@keyframes shadow{0%,70%{filter:brightness(0) invert(1)}100%{filter:brightness(1)}}
+.tapclip{position:absolute;background:#baff45;color:#111;padding:18px;border-radius:32px}
+#object.stopped .bars i{animation-play-state:paused;transform:scaleY(.15)}
