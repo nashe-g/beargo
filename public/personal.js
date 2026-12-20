@@ -116,7 +116,6 @@ function setup(g){
  ${target?`<div class="goal">${face(target)}<span>Beat ${esc(target.name)}</span><b>${metric(target)}</b></div>`:''}
  <p id="ruleset">Say the answer or “pass”. ${g.types.some(t=>t==='audio'||t==='video')?'Use headphones.':''}</p>
  <input id="handle" maxlength="18" aria-label="Nickname" placeholder="Your nickname" value="${esc(localStorage.player)}">
- <small id="notice">Checking your mic sends short speech clips to DeepInfra for transcription during setup and play. Your replay stays on your device until you share it.</small>
  <div class="setup">
   <button class="btn" id="camera">${i('camera')} Turn on camera</button>
   <button class="btn" id="mic" disabled>${i('mic')} Check mic</button>
