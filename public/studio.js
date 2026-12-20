@@ -144,7 +144,7 @@ const label=(name,key,type='text',max=120)=>`<label>${name}<input id="${key}" ty
 const options=(key,values)=>'<select id="'+key+'">'+values.map(x=>'<option>'+x+'</option>').join('')+'</select>'
 function edit(){
  stopTest()
- for(const c of g.cards){delete c.difficulty;c.volume??=100;c.loop??=!c.start&&!c.clip;c.freeze??=true}
+ for(const c of g.cards){delete c.difficulty;if(c.seconds<5)c.seconds=5;c.volume??=100;c.loop??=!c.start&&!c.clip;c.freeze??=true}
 
  const q=g.cards[n],av=['video','audio'].includes(q.type)
  main.innerHTML=top('<button id="exit">Close</button><button id="save">Save draft</button><button id="preview">Rehearse</button><button class="primary" id="publish">Publish</button>')+`
@@ -165,7 +165,7 @@ function edit(){
  ${label(q.emoji?'Emoji puzzle':q.asset?'Overlay prompt (optional)':'On-screen prompt','prompt','text',150)}
  ${label('Answer first, then aliases separated by commas','answers','text',1600)}
  <details class="test"><summary>Test voice &amp; alternate pronunciations</summary><p>Try an English answer. Your browser may send audio to its speech provider.</p><div class="row"><input aria-label="Test transcript" id="tryWords" placeholder="Or type a transcript"><button id="tryMic">Test mic</button></div><small id="transcript" role="status"></small></details>
- <div class="row"><label>Seconds${options('seconds',[3,5,8,10,12])}</label>
+ <div class="row"><label>Seconds${options('seconds',[5,8,10,12])}</label>
  ${av?label('Start (s)','start','number')+label('Clip (s)','clip','number'):q.type==='image'?'<label>Reveal'+options('effect',['plain','zoom','blur','shadow','pixel'])+'</label>':''}
  ${q.type==='video'?'<label>Mute clip<input type="checkbox" id="silent"></label>':''}</div>
  ${av?'<div class="row"><label>Volume<input type="range" id="volume" min="0" max="100"></label><label>Repeat<input id="loop" type="checkbox"></label>'+(q.type==='video'?'<label>Hold last frame<input id="freeze" type="checkbox"></label>':'')+'</div>':''}

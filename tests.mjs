@@ -29,7 +29,7 @@ test('empty install through publication, uploads, private preview and crown race
  await assert.rejects(admin('upload',Buffer.from('not a valid image stream'),'image/png'))
  const {today}=await admin('list')
  const pic=await admin('upload',readFileSync('public/king.png'),'image/png')
- const cards=[{prompt:'Test',answers:['Test','Alias'],asset:'',seconds:3,effect:'plain'}, {prompt:'',answers:['Fixture'],asset:pic.id,seconds:8,effect:'zoom'}]
+ const cards=[{prompt:'Test',answers:['Test','Alias'],asset:'',seconds:5,effect:'plain'}, {prompt:'',answers:['Fixture'],asset:pic.id,seconds:8,effect:'zoom'}]
  if(process.env.FIXTURES){
   for(const [file,type] of [['test.wav','audio/wav'],['test.mp4','video/mp4']]){
    const fileInfo=await admin('upload',readFileSync(process.env.FIXTURES+'/'+file),type)

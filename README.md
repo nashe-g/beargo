@@ -31,14 +31,14 @@ The app ships with **zero games**. The first screen says “No drops yet.” The
 
 - Select a calendar day and release time in the displayed editorial time zone. A daily release ends at local midnight. The default is 00:00. Open games ignore the time. A date today with a time already past goes live immediately. An existing game remains on its original schedule until archived.
 - Use the preset theme. Add text, emoji or media with an optional overlaid prompt. Combine zoom, blur, silhouette or pixel reveals across photo clues.
-- Drag clues into order or use the arrows. Each clue has its own 3, 5, 8, 10 or 12 second clock. If a player does not answer in time, that clue clock runs out. Expand the notes row for missing answers or alias conflicts.
+- Drag clues into order or use the arrows. Each clue has its own 5, 8, 10 or 12 second clock. If a player does not answer in time, that clue clock runs out. Expand the notes row for missing answers or alias conflicts.
 - Enter alternatives as comma-separated aliases. Expand Test voice for the same English phrase matcher used by the game. Try different pronunciations and add common transcriptions. The typed transcript test also works without microphone access.
 - Save before leaving. Rehearse saves a draft automatically and lets you play through a scorecard preview. Rehearsals never enable links, count as attempts or upload recordings. Publishing locks the edition.
 - Analytics covers Beat My Time runs. Plays include starts, including abandoned attempts. Think time excludes the pass penalty. Invite conversion counts first-time invite visitors who later completed that edition in the same browser. Replay starts count unique guests starting at least one friend replay, divided by guests offered a replay, including those who still had to play. These are guest counts per edition, not verified identities, full watches or confirmed social sends. Link and playback events only begin after upgrade. The Games list also includes legacy room statistics.
 
 ## Directing the round
 
-Write 1–24 clues in any order. Choose a 3, 5, 8, 10 or 12 second clock per clue. A timeout uses the remaining clue time. Passing adds two seconds to time already used. The round ends at 30 seconds or when the last clue is done. A short clip can stop before that clock runs out. Everyone gets the same ordered edition.
+Write 1–24 clues in any order. Choose a 5, 8, 10 or 12 second clock per clue. A timeout uses the remaining clue time. Passing adds two seconds to time already used. The round ends at 30 seconds or when the last clue is done. A short clip can stop before that clock runs out. Everyone gets the same ordered edition.
 
 - Photo — try zoom out, gradual focus, or silhouette. Use PNG with transparent surroundings for silhouettes. Opaque photos become rectangles under the silhouette filter. Animated GIFs also work.
 - Video — choose a starting second, a clip length and optional mute. Use “what happens next?” with a short cut, or ask players to name a dance without the soundtrack.
@@ -54,8 +54,8 @@ Write 1–24 clues in any order. Choose a 3, 5, 8, 10 or 12 second clock per clu
 ## Beat My Time
 
 1. Start from a drop or a personal /p/ link. An invite shows one static setup portrait if shared, plus the category, nickname, mode, accuracy and adjusted time. Link previews include score text. The downloadable vertical scorecard also includes any shared portrait.
-2. Check your mic, say “bear” and then “ready” or tap the start button. Say an English answer, “pass” or “skip”. Wrong guesses leave the clock running. Use headphones for audio clues. Speech recognition may use your browser provider and network. Time includes recognition latency. Keyboard automatically accepts a matching answer and Enter clears a guess. Keyboard and voice results appear side by side without a winner across modes.
-3. One ordered edition, one official attempt per browser guest. The 30-second clock measures active clue time plus penalties, excluding countdown and media loads. The small bar on the clue shows its own deadline. More correct answers wins, then lower adjusted time rounded to a tenth. Equal results tie. The optional camera records locally with a setup portrait. Mic-only runs can also generate audio replays on supported browsers. Extra reaction capture adds two seconds of recording only.
+2. Turn on the camera, check the mic, say “bear” and then “ready” or tap Start. The game will not start without camera and microphone. Say an English answer, “pass” or “skip”. Wrong guesses leave the clock running. Use headphones for audio clues. Speech recognition may use your browser provider and network. Time includes recognition latency.
+3. One ordered edition, one official attempt per browser guest. The 30-second clock measures active clue time plus penalties, excluding countdown and media loads. The small bar on the clue shows its own deadline. More correct answers wins, then lower adjusted time rounded to a tenth. Equal results tie. Camera and microphone record locally with a setup portrait. After the last clue the recording continues for two seconds.
 4. Review your run, compare with any friend who sent you their link and unlock their optional replay. Anyone who already finished sees the comparison immediately. Only fresh attempts require an active release. Keep the original tab open until saving completes. Starting consumes the attempt even if abandoned. The server accepts submissions for ten minutes.
 5. Enable a personal link to share. Photo and recording have separate unchecked options on first share. Recordings stay in memory until shared and are lost on reload. Anyone with the link can see the shared score and portrait. Replay also requires a finished run on this edition. Making a link private removes shared media. Copies saved by recipients remain outside the app.
 
@@ -76,7 +76,7 @@ Preserve the database and Blob store. Back up before deployment. The schema adds
       docker run --rm -p 127.0.0.1:3000:3000 -v beargo-data:/app/data beargo
 
   For hosting put the app behind HTTPS, pass a protected STUDIO_KEY, set SECURE_COOKIE=1 and limit access to Studio. Allow 32 MiB upload bodies and HTTP range requests. Serve from the origin root. Do not serve the data directory or source tree. No automatic hosting or public deployment is included.
-- Run `node --test tests.mjs` for an isolated integration test. Optional FIXTURES points at a folder with test.mp4 and test.wav to cover those uploads as well. Tests create and discard their own temporary content. Verify camera, speech, mobile keyboard, sound permissions and the Rehearse flow on real devices before launch.
+- Run `node --test tests.mjs` for an isolated integration test. Optional FIXTURES points at a folder with test.mp4 and test.wav to cover those uploads as well. Tests create and discard their own temporary content. Verify camera, speech, sound permissions and the Rehearse flow on real devices before launch.
 
 ## Boundaries
 

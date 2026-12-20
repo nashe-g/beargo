@@ -38,7 +38,7 @@ export async function calibrate(status,ok,start){
  stopVoice();const token=generation
  failed=false
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
- if(!Speech||!navigator.mediaDevices)throw Error('Voice unavailable. Try Chrome or the keyboard option.')
+ if(!Speech||!navigator.mediaDevices)throw Error('This game needs your microphone.')
  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})
  if(token!==generation){stream.getTracks().forEach(t=>t.stop());return}
  mic=stream
@@ -51,7 +51,7 @@ export async function calibrate(status,ok,start){
  speech.onerror=e=>{
   if(token!==generation)return
   if(!['no-speech','aborted'].includes(e.error)){
-   failed=true;active=false;status('Voice disconnected. Use keyboard or check mic access.')
+   failed=true;active=false;status('Mic lost. Check microphone access.')
   }
  }
  speech.onend=()=>setTimeout(()=>{if(active&&recognition===speech)try{speech.start()}catch{}},90)
@@ -89,12 +89,12 @@ function record(){
   return {stop:()=>{if(rec.state!=='inactive')rec.stop();return ready},pause:()=>{if(rec.state==='recording')rec.pause()},resume:()=>{if(rec.state==='paused')rec.resume()}}
  }catch{return null}
 }
-export async function race({root,voice,photoVideo,tail,prepare,target,esc,face}){
+export async function race({root,photoVideo,prepare,target,esc,face}){
  wake()
+ if(!cam)throw Error('This game needs your camera.')
+ if(!mic)throw Error('This game needs your microphone.')
  const photo=portrait(photoVideo)
  listen=null
- const keyboard=$('#typeAnswer')
- if(!voice){keyboard.hidden=false;keyboard.focus({preventScroll:true})}
  const run=await prepare()
  if(run.played){release();location.replace('/p/'+run.played);return}
  const cards=run.cards
@@ -106,16 +106,14 @@ export async function race({root,voice,photoVideo,tail,prepare,target,esc,face})
  <div class="railtime"><div></div>${target?'<i style="left:'+target.score/300+'%"></i>':''}</div>
  <div class="visual"><div id="object"></div><div id="pulse"></div><div class="limit"></div></div>
  <div class="meters"><div class="self"></div><div class="clock"><strong>0.0</strong><small> / 30s</small></div><button id="pass">Pass ${i('skip')}</button></div>
- <div id="input">${voice?'<span id="wave"></span><span id="heard">Listening</span>':''}</div>
+ <div id="input"><span id="wave"></span><span id="heard">Listening</span></div>
  <div id="count"></div></section>`
- if(!voice){$('#input').replaceChildren(keyboard);keyboard.focus({preventScroll:true})}
- if(cam){$('.self').append(photoVideo);photoVideo.play().catch(()=>{})}
- else $('.self').innerHTML=i(voice?'mic':'keys')
+ $('.self').append(photoVideo);photoVideo.play().catch(()=>{})
  for(const word of ['3','2','1','GO!']){
   $('#count').textContent=word;hit('tick');await wait(470)
  }
  $('#count').remove()
- let elapsed=0,live=0,duck=false,film,mode=voice?'voice':'keyboard'
+ let elapsed=0,live=0,duck=false,film,mode='voice'
  const events=[]
  const display=t=>{
   live=Math.min(t,MAX)
@@ -136,13 +134,8 @@ export async function race({root,voice,photoVideo,tail,prepare,target,esc,face})
    film=record();first=now()
    backing(()=>({time:live,duck,target:target?.score}))
   }else{paused+=now()-pauseStart;film?.resume()}
-  if(voice&&failed){
-   voice=false;stopVoice();mode='keyboard';listen=null
-   keyboard.hidden=false;$('#input').replaceChildren(keyboard);keyboard.focus()
-  }
   const start=now(),cap=Math.min(MAX-elapsed,q.seconds*1000)
-  if(!voice)keyboard.value=''
-  else $('#heard').textContent='Listening'
+  $('#heard').textContent=failed?'Mic lost':'Listening'
   let done=false,frame
   const ev=await new Promise(resolve=>{
    function settle(action,word=''){
@@ -150,16 +143,16 @@ export async function race({root,voice,photoVideo,tail,prepare,target,esc,face})
     done=true
     const used=Math.max(0,Math.round(now()-start))
     if(used>=cap||document.hidden){action='timeout';word=''}
-    cancelAnimationFrame(frame);listen=null;keyboard.oninput=null;$('#pass').onclick=null
+    cancelAnimationFrame(frame);listen=null;$('#pass').onclick=null
     m?.pause?.()
     resolve({action,word,used:Math.min(cap,used),at:Math.round(start-first-paused)})
    }
    function answer(s){
     if(!s)return
-    if(voice)$('#heard').textContent=s
-    const a=q.answers.find(a=>voice?matches({answers:[a]},s):a===s||clean(a)&&clean(a)===clean(s))
+    $('#heard').textContent=s
+    const a=q.answers.find(a=>matches({answers:[a]},s))
     if(a)settle('answer',a)
-    else if(voice&&/^(pass|skip)$/.test(s))settle('pass')
+    else if(/^(pass|skip)$/.test(s))settle('pass')
    }
    function tick(){
     if(done)return
@@ -167,19 +160,13 @@ export async function race({root,voice,photoVideo,tail,prepare,target,esc,face})
     if(document.hidden||t>=cap)return settle('timeout')
     display(elapsed+t)
     $('.limit').style.transform='scaleX('+(1-t/cap)+')'
-    if(voice){
-     analyser.getByteTimeDomainData(buf)
-     $('#wave').style.setProperty('--amp',Math.min(1,Math.max(...buf)/35-3.55))
-     if(failed)$('#heard').textContent='Mic lost · tap Pass for keyboard'
-    }
+    analyser.getByteTimeDomainData(buf)
+    $('#wave').style.setProperty('--amp',Math.min(1,Math.max(...buf)/35-3.55))
+    if(failed)$('#heard').textContent='Mic lost'
     frame=requestAnimationFrame(tick)
    }
-   if(voice)listen=answer
-   else{
-    keyboard.oninput=()=>answer(keyboard.value.trim())
-    keyboard.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();keyboard.value=''}}
-   }
-   $('#pass').onclick=()=>{settle('pass');if(!voice)keyboard.focus()}
+   listen=answer
+   $('#pass').onclick=()=>settle('pass')
    tick()
   })
   const row=step(q,elapsed,ev)
@@ -193,9 +180,8 @@ export async function race({root,voice,photoVideo,tail,prepare,target,esc,face})
  }
  stopBeat()
  hit(elapsed>=MAX?'end':'finish')
- keyboard.hidden=true;keyboard.blur()
- root.innerHTML='<div class="center"><h1>Time!</h1>'+(tail&&film?'<p>Recording your reaction · 2s</p>':'')+'</div>'
- if(tail&&film)await wait(2000)
+ root.innerHTML='<div class="center"><h1>Time!</h1>'+(film?'<p>Nice. Saving your reaction.</p>':'')+'</div>'
+ if(film)await wait(2000)
  const clip=await film?.stop()
  release()
  return {events,photo,clip,mode,id:run.id}

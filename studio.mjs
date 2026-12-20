@@ -73,7 +73,7 @@ export async function studio({db,store}){
    must(!q.asset||asset,'File missing')
    must(q.answers.every(a=>!['pass','skip'].includes(a.toLowerCase())),'Pass and skip are reserved voice commands.')
    q.type=asset?asset.mime.split('/')[0]:'text'
-   must([3,5,8,10,12].includes(q.seconds)&&['plain','zoom','blur','shadow','pixel'].includes(q.effect)&&q.start>=0&&q.start<86400&&q.clip>=0&&q.clip<=q.seconds,'Check timing or reveal. Clip length cannot exceed the clue timer.')
+   must([5,8,10,12].includes(q.seconds)&&['plain','zoom','blur','shadow','pixel'].includes(q.effect)&&q.start>=0&&q.start<86400&&q.clip>=0&&q.clip<=q.seconds,'Check timing or reveal. Clip length cannot exceed the clue timer.')
    if(final)must((q.asset||q.prompt)&&q.answers.length,'Check clue '+(k+1)+': add media or text and an answer')
    g.cards.push(q)
   }

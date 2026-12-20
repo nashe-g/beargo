@@ -34,7 +34,7 @@ export function layout(content){
  <button class="round" id="sound" aria-label="Toggle sound">${i(prefs.music||prefs.sound?'sound':'mute')}</button>
  <button class="round user" id="user" aria-label="Your profile">${bear('#fff5d8',1)}</button></nav></header>${content}
  <footer>beargo. <span>For the group chat.</span><a href="/admin">Studio ↗</a><button id="privacy">Privacy</button></footer>`
- $('#help').onclick=()=>popup('<h2>Beat my time</h2><h3>Say what you see.</h3><p>Everyone gets the same clues in the same order. You have up to 30 seconds. Keep guessing or say “pass” for a two-second penalty.</p><h3>Accuracy first.</h3><p>More right answers wins. Tied? Faster time wins. Play once per edition, then open any friend’s link to compare and unlock their shared replay.</p>')
+ $('#help').onclick=()=>popup('<h2>Beat my time</h2><h3>Say what you see.</h3><p>Turn on your camera and microphone. Everyone gets the same clues in the same order. You have up to 30 seconds. Keep guessing or say “pass” for a two-second penalty.</p><h3>Accuracy first.</h3><p>More right answers wins. Tied? Faster time wins. Play once per edition, then open any friend’s link to compare and unlock their shared replay.</p>')
  $('#sound').onclick=()=>{
   popup('<h2>Game audio</h2><p>Clue audio always follows your device volume.</p><label class="option"><input type="checkbox" id="music">Music</label><label class="option"><input type="checkbox" id="effects">Sound effects</label>')
   for(const [s,k] of [['#music','music'],['#effects','sound']]){
@@ -111,38 +111,47 @@ function setup(g){
  layout(`<article class="sheet warm">
  <a class="back" href="${location.pathname}">${i('back')} Back</a>
  <div class="cam">${mark}<video id="self" playsinline muted autoplay hidden></video></div>
- <button id="camera">${i('camera')} Turn on camera</button>
  <h2>${esc(g.title)}</h2>
- <p>${g.count} clues · 30s max · Pass +2s</p>
+ <p>${g.count} clues · 30s max</p>
  ${target?`<div class="goal">${face(target)}<span>Beat ${esc(target.name)}</span><b>${metric(target)}</b></div>`:''}
- <p id="ruleset">Say the answer or “pass”. More correct wins, then faster time. ${g.types.some(t=>t==='audio'||t==='video')?'Use headphones.':''}</p>
+ <p id="ruleset">Say the answer or “pass”. ${g.types.some(t=>t==='audio'||t==='video')?'Use headphones.':''}</p>
  <input id="handle" maxlength="18" aria-label="Nickname" placeholder="Your nickname" value="${esc(localStorage.player)}">
- <label class="option" id="tailLabel"><input type="checkbox" id="tail"> Include 2s of reaction after the run</label>
- <small id="notice">${previewId?'Private Studio playtest. No score saved.':'Your setup photo and recording stay on this device until you choose to share. Voice may be processed by your browser provider.'}</small>
- <p id="message" role="status"></p>
- <button class="btn" id="start">${i('mic')} Check my mic</button>
- <button class="alternate" id="keys">${i('keys')} Use keyboard instead</button>
- <input id="typeAnswer" placeholder="Type the answer" aria-label="Answer" autocomplete="off" autocorrect="off" spellcheck="false" hidden></article>`)
+ ${previewId?'':'<small id="notice">Camera and mic stay on this device until you choose to share.</small>'}
+ <div class="setup">
+  <button class="btn" id="camera">${i('camera')} Turn on camera</button>
+  <button class="btn" id="mic" disabled>${i('mic')} Check mic</button>
+  <button class="btn" id="start">Start</button>
+ </div>
+ <p id="message" role="status"></p></article>`)
  theme()
- const v=$('#self'),btn=$('#start'),message=s=>$('#message').textContent=s
- let ready=false,voice=true,busy=false
+ const v=$('#self'),camBtn=$('#camera'),micBtn=$('#mic'),btn=$('#start'),message=s=>$('#message').textContent=s
+ let camOn=false,ready=false,busy=false
+ const sync=()=>{
+  micBtn.disabled=!camOn||busy
+  btn.disabled=busy
+ }
  $('#camera').onclick=async e=>{
   const b=e.currentTarget;b.disabled=true
   try{
    const on=await camera(v)
-   v.hidden=!on;$('#tailLabel').hidden=!voice&&!on;b.innerHTML=i('camera')+(on?' Camera on · turn off':' Turn on camera')
-  }catch{message('Camera unavailable. You can still play.')}
-  b.disabled=false
+   camOn=on;v.hidden=!on
+   b.innerHTML=i('camera')+(on?' Camera on':' Turn on camera')
+   if(!on){ready=false;stopVoice();micBtn.innerHTML=i('mic')+' Check mic';message('This game needs your camera.')}
+   else message('')
+  }catch{camOn=false;ready=false;message('This game needs your camera.')}
+  b.disabled=false;sync()
  }
  const start=async()=>{
   if(busy||dialog.open)return
-  busy=true
-  $('#camera').disabled=true
+  if(!camOn&&!ready)return message('Please turn on your camera and check your mic to start.')
+  if(!camOn)return message('Please turn on your camera to start.')
+  if(!ready)return message('Please check your mic to start.')
+  busy=true;sync();camBtn.disabled=true;micBtn.disabled=true
   const name=$('#handle').value.trim()||'Bear'
   localStorage.player=name
-  const prepare=()=>previewId?{cards:previewGame.cards}:api('begin',{edition:g.id,name,mode:voice?'voice':'keyboard'})
+  const prepare=()=>previewId?{cards:previewGame.cards}:api('begin',{edition:g.id,name,mode:'voice'})
   try{
-   const play=await race({root:main,voice,photoVideo:v,tail:$('#tail').checked,prepare,target,esc,face})
+   const play=await race({root:main,photoVideo:v,prepare,target,esc,face})
    if(!play)return
    local=play
    if(previewId){
@@ -150,7 +159,7 @@ function setup(g){
     me={name,mode:play.mode,correct:test.correct,score:test.score,photo:play.photo,id:'preview'}
     layout(`<article class="recap"><span class="edition">Studio preview</span><h2>${esc(selected.title)}</h2>
      <div class="scoreblock"><div class="meface">${face(me)}</div><div><h1>${sec(me.score)}</h1><b>${me.correct}/${g.count} correct · ${me.mode}</b></div></div>
-     <button id="cardPreview" class="btn">Preview scorecard</button><button id="again" class="line">Play again</button><small>Private rehearsal · no link or score saved</small></article>`)
+     <button id="cardPreview" class="btn">Preview scorecard</button><button id="again" class="line">Play again</button></article>`)
     $('#cardPreview').onclick=()=>poster(true)
     $('#again').onclick=()=>location.reload()
     return
@@ -158,25 +167,19 @@ function setup(g){
    await finish()
   }catch(err){release();failure(err)}
  }
- $('#keys').onclick=()=>{
-  if(busy)return
-  stopVoice();voice=false;ready=true;$('#tailLabel').hidden=v.hidden
-  $('#keys').hidden=true;btn.disabled=false;btn.textContent='Start keyboard run'
-  $('#ruleset').textContent='Type the answer. Enter clears a guess. Keyboard scores are shown separately from voice.'
-  message('')
- }
- btn.onclick=async()=>{
-  if(ready)return start()
-  btn.disabled=true
+ micBtn.onclick=async()=>{
+  if(busy||!camOn||ready)return
+  micBtn.disabled=true
   try{await calibrate(message,()=>{
-   ready=true;btn.disabled=false;btn.textContent='I’m ready'
-   message('Got it! Say “ready” or tap to start.')
-  },start)}catch{message('Check microphone access or use the keyboard.');btn.disabled=false}
+   ready=true;micBtn.innerHTML=i('mic')+' Mic ready';sync()
+   message('Say “ready” or tap Start.')
+  },start)}catch{ready=false;message('This game needs your microphone.');sync()}
  }
+ btn.onclick=start
 }
 async function finish(){
  try{
-  me=await api('complete',{id:local.id,events:local.events,keyboard:local.mode==='keyboard'})
+  me=await api('complete',{id:local.id,events:local.events})
   history.replaceState(null,'','/p/'+me.id)
   results()
  }catch(err){
