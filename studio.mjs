@@ -73,6 +73,10 @@ export async function studio({db,store}){
    const games=[]
    for(const r of await db.all('select * from issues order by updated desc')){
     const stats=await db.one('select count(*) as starts,count(score) as finishes,round(avg(score)) as avg from runs join rooms on room=rooms.id where edition=?',r.id)
+    const runs=await db.one('select count(*) as starts,count(score) as finishes,sum(score) as sumtime from performances where edition=?',r.id)
+    const ms=Number(stats.avg||0)*stats.finishes+Number(runs.sumtime||0)
+    stats.starts+=runs.starts;stats.finishes+=runs.finishes
+    stats.avg=stats.finishes?Math.round(ms/stats.finishes):null
     games.push({...decode(r),stats})
    }
    return {today:today(),zone,assets:await db.all('select * from assets order by created desc'),games}
@@ -108,7 +112,7 @@ export async function studio({db,store}){
  }
  async function serveAsset(req,res,key){
   const item=await db.one('select * from assets where id=?',key)
-  const publicAsset=await db.one("select 1 as n from attached join issues on issue=issues.id where asset=? and ((state='released' and slot='') or (state='released' and slot<=?) or exists(select 1 from rooms where edition=issues.id))",key,today())
+  const publicAsset=await db.one("select 1 as n from attached join issues on issue=issues.id where asset=? and ((state='released' and slot='') or (state='released' and slot<=?) or exists(select 1 from rooms where edition=issues.id) or exists(select 1 from performances where edition=issues.id))",key,today())
   if(!item||(!await auth(req)&&!publicAsset))return res.writeHead(404).end()
   const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/)
   const start=Number(range?.[1]||0),end=Math.min(Number(range?.[2]||item.bytes-1),item.bytes-1)

@@ -68,7 +68,7 @@ async function dashboard(){
   '<div class="empty"><img src="/king.png"><h2>Your first drop starts here.</h2><p>Mix videos, photos, audio and text. Set the order, then play it before anyone else.</p><button id="first" class="primary">Create first game</button></div>'
   action('#first',()=>create())
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openGame(lib.games[b.dataset.edit]))
-  document.querySelectorAll('[data-archive]').forEach(b=>b.onclick=async()=>{if(confirm('Remove from the feed and calendar? Existing duels will remain available.')){await request('archive',{id:lib.games[b.dataset.archive].id});dashboard()}})
+  document.querySelectorAll('[data-archive]').forEach(b=>b.onclick=async()=>{if(confirm('Remove from the feed and calendar? Existing scores will remain available.')){await request('archive',{id:lib.games[b.dataset.archive].id});dashboard()}})
  }
  if(tab==='Calendar'){
   const dt=new Date(month+'-01T00:00Z'),start=dt.getUTCDay(),days=new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,0)).getUTCDate()
@@ -154,7 +154,7 @@ function edit(){
  <div class="row"><label>Seconds${options('seconds',[3,5,8,10,12])}</label>
  ${av?label('Start (s)','start','number')+label('Clip (s)','clip','number'):q.type==='image'?'<label>Reveal'+options('effect',['plain','zoom','blur','shadow'])+'</label>':''}
  ${q.type==='video'?'<label>Mute clip<input type="checkbox" id="silent"></label>':''}</div>
- ${label('After-answer punchline (optional)','after','text',100)}
+ ${label('Answer sheet punchline (optional)','after','text',100)}
  <small>${av?'Set Clip to 0 for the full timer or cut the clip short and leave time to guess.':'For photos, try a slow reveal.'} Use media you have permission to share.</small></article>
  <article class="viewer ${g.theme}"><div class="row"><b id="vtitle"></b><button id="refresh">↻</button></div><div id="object"></div><b id="solution"></b><small id="warning"></small></article></div></section>`
  function statusLine(){ $('#saved').textContent=dirty?'Unsaved changes':g.id?'Saved':'New draft' }
@@ -211,4 +211,4 @@ function edit(){
   await save(true);await dashboard();note('Published')
  })
 }
-dashboard()
+dashboard().catch(err=>{if(!$('#login'))note(err.message)})

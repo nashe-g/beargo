@@ -1,0 +1,93 @@
+import {render} from './media.js'
+import {i} from './art.js'
+async function piece(id,index,body){
+ const resp=await fetch('/api/recording',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Run':id,'X-Part':String(index),'X-Write':body?'1':'0'},body})
+ if(!resp.ok)throw Error('Recording unavailable. Check your connection.')
+ return resp.blob()
+}
+export async function publishClip(id,clip,api,progress){
+ if(clip.size>24000000||!clip.size)throw Error('Recording size unsupported. Share the score only.')
+ const parts=Math.ceil(clip.size/2000000)
+ for(let n=0;n<parts;n++){
+  progress('Saving replay '+(n+1)+' / '+parts)
+  await piece(id,n,clip.slice(n*2000000,(n+1)*2000000))
+ }
+ return api('enable',{id,parts,mime:clip.type})
+}
+export async function watch(user,local,api,esc,face){
+ const modal=document.querySelector('dialog')
+ modal.className='theater'
+ modal.innerHTML='<button class="quit">'+i('close')+'</button><p>Getting the replay…</p>'
+ modal.showModal()
+ const close=()=>modal.close()
+ modal.querySelector('button').onclick=close
+ try{
+  const data=await api('view',{id:user.id})
+  let file=local
+  if(!file&&data.film){
+   const parts=[]
+   for(let k=0;k<data.film.parts;k++){
+    if(!modal.open)return
+    parts.push(await piece(user.id,k))
+   }
+   file=new Blob(parts,{type:data.film.mime})
+  }
+  if(!modal.open)return
+  const {rows,cards}=data
+  const duration=Math.max(200,rows.at(-1).at+rows.at(-1).used)
+  const video=file?.type.startsWith('video')
+  modal.innerHTML=`<div class="screen ${video?'hasfilm':''}"><video playsinline></video>
+  <div class="screenhead"><b>${esc(user.name)}</b><span>${user.correct}/${cards.length} · ${(user.score/1000).toFixed(1)}s</span><button class="quit" aria-label="Close replay">${i('close')}</button></div>
+  ${video?'':'<div class="standin">'+face(user)+'</div>'}
+  <section><div id="object"></div><strong></strong></section>
+  <div class="transport"><small></small><input aria-label="Seek replay" type="range" min="0" max="1000" value="0"><button class="toggle">Play</button></div></div>`
+  const el=s=>modal.querySelector(s),v=el('video'),bar=el('input')
+  const url=file&&URL.createObjectURL(file)
+  if(file)v.src=url
+  let t=0,base=0,paused=true,index=-1,m,raf,finished=false
+  const length=()=>file&&Number.isFinite(v.duration)&&v.duration?v.duration*1000:duration
+  function sync(){
+   const j=Math.max(0,rows.findLastIndex(r=>r.at<=t))
+   const row=rows[j],q=cards[j]
+   if(j!==index){
+    index=j;m?.pause?.()
+    m=render(el('#object'),q)
+    if(m?.play){
+     m.volume=file ? 0.28 : 0.85
+     m.currentTime=q.start+Math.max(0,(t-row.at)/1000)
+     if(!paused)m.play().catch(()=>{})
+    }
+    el('#object').className=q.effect
+    el('#object').style.setProperty('--speed',q.seconds*.87+'s')
+   }
+   const revealed=t>=row.at+row.used-150
+   el('section strong').textContent=revealed?(row.ok?'✓ ':'× ')+q.answers[0]:''
+   el('small').textContent=(j+1)+' / '+cards.length
+   bar.value=Math.min(1000,t/length()*1000)
+  }
+  const stop=()=>{
+   paused=true;v.pause();m?.pause?.();cancelAnimationFrame(raf)
+   el('.toggle').textContent=finished?'Again':'Play'
+  }
+  function draw(){
+   if(paused)return
+   t=file?v.currentTime*1000:performance.now()-base
+   sync()
+   if(!file&&t>=duration){finished=true;stop();return}
+   raf=requestAnimationFrame(draw)
+  }
+  async function toggle(){
+   if(!paused)return stop()
+   if(finished){t=0;index=-1;finished=false;if(file)v.currentTime=0}
+   if(file)try{await v.play()}catch{el('.toggle').textContent='Tap to play';return}
+   if(!modal.open)return
+   paused=false;base=performance.now()-t;el('.toggle').textContent='Pause'
+   m?.play?.().catch(()=>{});draw()
+  }
+  bar.oninput=()=>{t=bar.value/1000*length();base=performance.now()-t;finished=false;if(file)v.currentTime=t/1000;index=-1;sync()}
+  v.onended=()=>{finished=true;stop()}
+  el('.toggle').onclick=toggle;el('.quit').onclick=close
+  modal.onclose=()=>{stop();if(file)URL.revokeObjectURL(url);modal.className='';modal.innerHTML='';modal.onclose=null}
+  sync();toggle()
+ }catch(err){close();alert(err.message)}
+}

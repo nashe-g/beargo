@@ -87,3 +87,16 @@ CREATE INDEX IF NOT EXISTS history ON reigns(room, at);
 CREATE INDEX IF NOT EXISTS editionRooms ON rooms(edition);
 CREATE INDEX IF NOT EXISTS mediaUse ON attached(asset);
 CREATE UNIQUE INDEX IF NOT EXISTS booked ON issues(slot) WHERE slot <> '' AND state = 'released';
+
+CREATE TABLE IF NOT EXISTS performances(
+ id TEXT PRIMARY KEY, edition TEXT NOT NULL, player TEXT NOT NULL,
+ name TEXT NOT NULL, mode TEXT NOT NULL, started BIGINT NOT NULL,
+ score INTEGER, correct INTEGER, timeline TEXT, photo TEXT,
+ shared INTEGER DEFAULT 0, film TEXT, UNIQUE(edition,player)
+);
+CREATE INDEX IF NOT EXISTS perf_player ON performances(player,started);
+CREATE TABLE IF NOT EXISTS footage(
+ id TEXT PRIMARY KEY, performance TEXT NOT NULL, part INTEGER NOT NULL,
+ secret TEXT NOT NULL, url TEXT, expires BIGINT NOT NULL, UNIQUE(performance,part)
+);
+CREATE INDEX IF NOT EXISTS film_expiry ON footage(expires);

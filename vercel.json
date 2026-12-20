@@ -14,18 +14,49 @@
     {
       "source": "/(.*)",
       "headers": [
-        {"key": "X-Content-Type-Options", "value": "nosniff"},
-        {"key": "Referrer-Policy", "value": "no-referrer"},
-        {"key": "Permissions-Policy", "value": "camera=(self), microphone=(self)"}
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(self)"
+        }
       ]
     }
   ],
   "rewrites": [
-    {"source": "/studio/:path*", "destination": "/api/index?studio=:path*"},
-    {"source": "/asset/:id", "destination": "/api/index?asset=:id"},
-    {"source": "/api/:op", "destination": "/api/index?op=:op"},
-    {"source": "/admin", "destination": "/admin.html"},
-    {"source": "/admin/", "destination": "/admin.html"},
-    {"source": "/c/:id", "destination": "/index.html"}
+    {
+      "source": "/p/:id",
+      "destination": "/api/index?share=:id"
+    },
+    {
+      "source": "/studio/:path*",
+      "destination": "/api/index?studio=:path*"
+    },
+    {
+      "source": "/asset/:id",
+      "destination": "/api/index?asset=:id"
+    },
+    {
+      "source": "/api/:op",
+      "destination": "/api/index?op=:op"
+    },
+    {
+      "source": "/admin",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/admin/",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/c/:id",
+      "destination": "/legacy.html"
+    }
   ]
 }

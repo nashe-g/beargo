@@ -87,3 +87,61 @@ test('empty install through publication, uploads, private preview and crown race
  assert.equal((await a('result',{id})).cards.length,qs.length)
  await admin('logout');await assert.rejects(admin('list'))
 })
+test('personal links, attempts, score integrity and replay gate',async t=>{
+ const dir=mkdtempSync('./test-')
+ const key=randomBytes(20).toString('hex')
+ const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,STUDIO_KEY:key,DATA_DIR:dir,PORT:'0',DATABASE_URL:'',BLOB_READ_WRITE_TOKEN:'',VERCEL:''},stdio:['ignore','pipe','inherit']})
+ t.after(async()=>{child.kill();await once(child,'exit');rmSync(dir,{recursive:true,force:true})})
+ const base='http://127.0.0.1:'+String((await once(child.stdout,'data'))[0]).trim().split(' ').at(-1)
+ const get=async path=>fetch(base+path)
+ for(const path of ['/','/admin','/studio.js','/app.js','/media.css','/king.png','/duel.js','/match.js','/media.js','/studio.css','/remix.css'])assert.equal((await get(path)).status,200,path)
+ function player(studio=false){
+  let cookie=''
+  return async(op,body={},type)=>{
+   const r=await fetch(base+(studio?'/studio/':'/api/')+op,{method:'POST',headers:{cookie,'content-type':type||'application/json','x-studio':'1'},body:type?body:JSON.stringify(body)})
+   if(r.headers.has('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0]
+   const v=await r.json()
+   if(!r.ok)throw Error(v.error)
+   return v
+  }
+ }
+ const admin=player(true),a=player(),b=player(),c=player()
+ await admin('login',{key})
+ const {today}=await admin('list')
+ const cards=Array.from({length:3},()=>({prompt:'Test',answers:['yes','correct'],seconds:5,effect:'plain'}))
+ const {id:edition}=await admin('publish',{title:'Timed',date:today,cards})
+ const init={edition,mode:'voice',name:'Jo'}
+ const {id}=await a('run-begin',init)
+ await assert.rejects(a('run-begin',init))
+ const answer={used:1000,action:'answer',word:'correct'}
+ const events=[answer,{used:500,action:'pass'},{...answer,word:'wrong'}]
+ await assert.rejects(a('run-complete',{id,events:[answer]}))
+ await assert.rejects(b('run-complete',{id,events}))
+ const result=await a('run-complete',{id,events})
+ assert.equal(result.score,8500)
+ assert.equal(result.correct,1)
+ assert.deepEqual(await a('run-complete',{id,events:[]}),result)
+ await assert.rejects(b('run-invite',{id}))
+ await a('run-visibility',{id,shared:true})
+ assert.equal((await b('run-invite',{id})).target.score,8500)
+ assert.match(await (await get('/api/index?share='+id)).text(),/Jo · 1\/3 in 8.5s/)
+ await assert.rejects(b('run-view',{id}))
+ await assert.rejects(b('run-visibility',{id,shared:false}))
+ const second=await b('run-begin',init)
+ await b('run-complete',{id:second.id,events})
+ assert.equal((await b('run-invite',{id})).me.id,second.id)
+ assert.equal((await b('run-begin',init)).played,second.id)
+ await assert.rejects(b('run-view',{id}))
+ assert.equal((await a('run-view',{id})).rows.length,3)
+ await a('run-visibility',{id,shared:false})
+ await assert.rejects(b('run-invite',{id}))
+})
+import {compare,evaluate} from './public/clock.js'
+test('budget caps and tie resolution',()=>{
+ const q={seconds:12,answers:['blue']}
+ const x=evaluate([q,q,q,q],[{},{},{action:'pass',used:5900}])
+ assert.equal(x.score,30000)
+ assert.equal(compare(x,x),0)
+ assert.equal(compare({...x,score:100},x),1)
+ assert.equal(compare({...x,correct:1},{...x,score:100}),1)
+})
