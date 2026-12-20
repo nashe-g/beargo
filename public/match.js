@@ -31,3 +31,5 @@ export function judge(q,phrase){
  }
  return {action:'miss',method:'Try again'}
 }
+
+export const isReady=text=>/^(?:(?:i am|i m|im|i|we re|we are) )?ready(?: to (?:go|play|start))?$/.test(clean(text))

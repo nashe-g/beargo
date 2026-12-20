@@ -15,13 +15,23 @@ Secrets are **not** in this ZIP. They live only in Vercel Environment Variables:
 
 A push to `main` updates the live site. Keep `vercel.json`, `schema.sql`, and the production env names intact unless the change is intentional. After local edits, run `npm install` and `node --test tests.mjs`.
 
+## Camera and mic update
+
+Deploy this project with your current Vercel environment and existing database. This setup change needs no new secrets or migration. Live Beat My Time and Studio Rehearse share one setup screen. The editor’s single-clue voice test still uses just the microphone.
+
+- One tap starts the audio context and requests both devices together. The browser controls the number of permission prompts. Audio setup never waits on an unresolved resume call before requesting access.
+- The preview and live levels use the combined capture. Spoken “Ready” starts the countdown. Start game appears after detected speech and a successful DeepInfra response if the command was missed. Explicit negative phrases such as “not ready” do not auto-start.
+- Permission, capture initialization, incoming audio and initial silence have separate timeouts. Cancel setup or Try again releases both tracks. Setup failures do not call the begin endpoint. Once the countdown starts, the existing one-attempt rule applies.
+- Failure diagnostics appear on screen and in the console. The session storage entry beargoSetupFailure holds only the most recent failure stage and time. No transcript or audio is included.
+- Verify on iPhone Chrome and Safari over HTTPS. Try a fresh permission grant, denied access, cancellation, retry, saying “Ready”, and a deliberately unrelated phrase followed by Start game. Check selfie preview, waveform, answers, replay sound and camera release on exit. If Chrome does not ask, check camera and mic permissions for Chrome in iPhone Settings and site permissions inside Chrome. Test from a direct browser tab if opening from an in-app browser.
+
 ## DeepInfra voice setup
 
 1. Sign in at https://deepinfra.com/dash/keys and create a key that can run inference. Check the account has available credit or billing. Copy the key privately.
 2. In Vercel, open the **beargo** project, then **Settings → Environment Variables**. Add `DEEPINFRA_API_KEY` with the raw token (no quotes or Bearer prefix). Enable Production and, if testing on a trusted preview, Preview. Save and deploy the updated source. No client-side key or model variable is used. Keep your existing Neon, Vercel Blob, Studio, cookie and timezone settings.
 3. Locally you may use `node --env-file=.env server.mjs` with only the DeepInfra variable in a private .env file. Ordinary `node server.mjs` reads variables exported by your shell. Do not copy empty production settings or secrets into source control.
 4. Visit /admin over HTTPS or localhost. Open a draft or duplicate an existing edition for testing. Expand **Test voice** and speak one answer. Use **Rehearse** for an entire round, including deliberate misses and corrections. Check the per-clue speech report before publishing. Its times measure HTTP round trips, excluding silence detection. No public attempt is consumed. Check at least one mobile browser on cellular and Wi-Fi.
-5. If Check mic reports a configuration problem, check the environment scope, key, credit and deployment. Confirm browser camera and microphone permissions. Test with headphones for media clues. Never paste keys into Studio or the browser console.
+5. If setup reports a configuration problem, check the environment scope, key, credit and deployment. Confirm browser camera and microphone permissions. Test with headphones for media clues. Never paste keys into Studio or the browser console.
 
 ### How it works
 
@@ -70,7 +80,7 @@ Write 1–24 clues in any order. Choose a 5, 8, 10 or 12 second clock per clue. 
 ## Beat My Time
 
 1. Start from a drop or a personal /p/ link. An invite shows one static setup portrait if shared, plus the category, nickname, mode, accuracy and adjusted time. Link previews include score text. The downloadable vertical scorecard also includes any shared portrait.
-2. Turn on the camera, check the mic, say “bear” and then “ready” or tap Start. The game will not start without camera and microphone. Say an English answer, “pass” or “skip”. Wrong guesses leave the clock running. Use headphones for audio clues. English speech uses DeepInfra. Correct answers and spoken passes are timed at the estimated end of speech. Wrong guesses leave the timer running.
+2. Tap **Enable camera & mic** and allow access to both devices. When the waveform appears, say “Ready” to start. If the transcription service responds but misses the command, tap **Start game**. The game will not start without camera and microphone. Say an English answer, “pass” or “skip”. Wrong guesses leave the clock running. Use headphones for audio clues. English speech uses DeepInfra. Correct answers and spoken passes are timed at the estimated end of speech. Wrong guesses leave the timer running.
 3. One ordered edition, one official attempt per browser guest. The 30-second clock measures active clue time plus penalties, excluding countdown and media loads. The small bar on the clue shows its own deadline. More correct answers wins, then lower adjusted time rounded to a tenth. Equal results tie. Camera and microphone record locally with a setup portrait. After the last clue the recording continues for two seconds.
 4. Review your run, compare with any friend who sent you their link and unlock their optional replay. Anyone who already finished sees the comparison immediately. Only fresh attempts require an active release. Keep the original tab open until saving completes. Starting consumes the attempt even if abandoned. The server accepts submissions for ten minutes.
 5. Enable a personal link to share. Photo and recording have separate unchecked options on first share. Recordings stay in memory until shared and are lost on reload. Anyone with the link can see the shared score and portrait. Replay also requires a finished run on this edition. Making a link private removes shared media. Copies saved by recipients remain outside the app.

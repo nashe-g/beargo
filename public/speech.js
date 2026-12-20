@@ -48,36 +48,92 @@ export function gate(detector){
  }
  return {clear,frame,flush}
 }
-export async function openMic(){
- if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode)throw Error('Open in a modern browser over HTTPS to use voice.')
+let loading
+export function preloadVoice(){
+ if(!loading){
+  loading=loadDetector()
+  loading.catch(()=>{loading=null})
+ }
+ return loading
+}
+
+export function setupError(stage,message){
+ return Object.assign(new Error(message),{stage})
+}
+function within(promise,ms,signal,stage,message){
+ return new Promise((resolve,reject)=>{
+  const cancel=()=>finish(reject,new DOMException('Canceled','AbortError'))
+  function finish(fn,value){
+   clearTimeout(timer)
+   signal?.removeEventListener('abort',cancel)
+   fn(value)
+  }
+  const timer=setTimeout(()=>finish(reject,setupError(stage,message)),ms)
+  signal?.addEventListener('abort',cancel,{once:true})
+  promise.then(value=>finish(resolve,value),err=>finish(reject,err))
+  if(signal?.aborted)cancel()
+ })
+}
+export async function openMic({video=false,signal,preview,progress=()=>{}}={}){
+ if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode||!window.AudioContext)
+  throw setupError('support','Open this link directly in a current browser over HTTPS.')
  const ctx=new AudioContext()
- let stream,node,detector,handler,closed=false
+ let stream,node,detector,handler,closed=false,lastFrame=0
  const close=()=>{
   if(closed)return
   closed=true;handler=null
   if(node){node.port.onmessage=null;node.disconnect()}
   detector?.destroy()
   stream?.getTracks().forEach(t=>t.stop())
+  if(preview&&preview.srcObject===stream){preview.srcObject=null;preview.hidden=true}
   ctx.close().catch(()=>{})
  }
  try{
-  await ctx.resume()
-  stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
-  const [Detector]=await Promise.all([loadDetector(),ctx.audioWorklet.addModule('/pcm.js')])
+  // Do both inside the original user gesture. Never await resume before capture.
+  ctx.resume().catch(()=>{})
+  const request=navigator.mediaDevices.getUserMedia({
+   audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video
+  }).then(media=>{
+   if(closed||signal?.aborted)media.getTracks().forEach(t=>t.stop())
+   else stream=media
+   return media
+  })
+  const model=preloadVoice()
+  const work=ctx.audioWorklet.addModule('/pcm.js')
+  work.catch(()=>{})
+  await within(request,20000,signal,'permission','Still waiting for access. Allow the browser to use your camera and microphone, then retry.')
+  if(!stream?.getAudioTracks().length||video&&!stream.getVideoTracks().length)
+   throw setupError('tracks','A device did not connect. Check permissions and retry.')
+  progress('Getting you ready…')
+  let playing=Promise.resolve()
+  if(preview){
+   preview.muted=true;preview.playsInline=true;preview.hidden=false
+   preview.srcObject=stream
+   playing=preview.play().catch(()=>{throw setupError('preview','Camera preview did not start. Close other camera apps and retry.')})
+  }
+  if(ctx.state!=='running')ctx.resume().catch(()=>{})
+  const [Detector]=await within(Promise.all([model,work,playing]),8000,signal,'initialize','Camera or audio setup stalled. Try again.')
   detector=new Detector(2,16000)
-  const capture=gate(detector)
-  node=new AudioWorkletNode(ctx,'beargo-pcm',{channelCount:1,channelCountMode:'explicit'})
-  const source=ctx.createMediaStreamSource(stream),analyser=ctx.createAnalyser()
-  analyser.fftSize=512
-  source.connect(analyser);source.connect(node);node.connect(ctx.destination)
+  const captureFrames=gate(detector)
+  try{node=new AudioWorkletNode(ctx,'beargo-pcm',{channelCount:1,channelCountMode:'explicit'})}
+  catch{node=new AudioWorkletNode(ctx,'beargo-pcm')}
+  const source=ctx.createMediaStreamSource(stream),analyser=ctx.createAnalyser(),mute=ctx.createGain()
+  analyser.fftSize=512;mute.gain.value=0
+  let confirm
+  const flowing=new Promise(resolve=>{confirm=resolve})
   node.port.onmessage=ev=>{
+   if(closed)return
+   lastFrame=performance.now()
+   if(confirm){confirm();confirm=null}
    if(!handler)return
-   const part=capture.frame(ev.data,performance.now())
+   const part=captureFrames.frame(ev.data,lastFrame)
    if(part)handler(part)
   }
+  source.connect(analyser);source.connect(node);node.connect(mute);mute.connect(ctx.destination)
+  await within(flowing,4500,signal,'samples','No audio is reaching the game. Check your microphone and try again.')
   return {stream,analyser,close,
-   listen(fn){capture.clear();handler=fn},
-   flush(){const part=capture.flush();const fn=handler;handler=null;if(part)fn?.(part)},
-   alive:()=>!closed&&stream.getAudioTracks()[0]?.readyState==='live'&&ctx.state==='running'}
+   listen(fn){captureFrames.clear();handler=fn},
+   flush(){const part=captureFrames.flush();const fn=handler;handler=null;if(part)fn?.(part)},
+   alive:()=>!closed&&stream.getTracks().every(t=>t.readyState==='live')&&ctx.state==='running'&&performance.now()-lastFrame<2000}
  }catch(err){close();throw err}
 }

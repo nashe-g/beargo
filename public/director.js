@@ -51,7 +51,7 @@ export function voice(q){
   controller.signal.onabort=()=>{clearTimeout(timer);mic?.close();btn.textContent='Test mic'}
   btn.textContent='Stop';line.textContent='Opening microphone…'
   try{
-   mic=await openMic()
+   mic=await openMic({signal:controller.signal})
    if(controller.signal.aborted){mic.close();return}
    line.textContent='Listening… Say one answer.'
    timer=setTimeout(()=>{finish();line.textContent='No speech detected. Try again.'},12000)
@@ -63,7 +63,7 @@ export function voice(q){
     }catch(err){if(!controller.signal.aborted)line.textContent=err.message}
     finally{finish()}
    })
-  }catch(err){finish();line.textContent=err.message}
+  }catch(err){if(!controller.signal.aborted){finish();line.textContent=err.message}}
  }
 }
 const percent=(n,d)=>Number(d)?Math.round(n*100/d)+'%':'—'

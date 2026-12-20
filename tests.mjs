@@ -219,3 +219,40 @@ test('voice aliases, short near-misses, common variants and commands',()=>{
  assert.equal(judge(q,'').action,'miss')
  assert.equal(judge(q,'Shakespear').action,'answer')
 })
+
+import {isReady} from './public/match.js'
+import {openMic} from './public/speech.js'
+test('setup starts on explicit Ready only',()=>{
+ for(const phrase of ['Ready!','I’m ready.','ready to play'])assert.equal(isReady(phrase),true)
+ for(const phrase of ['not ready','bear','already','are you ready?', ''])assert.equal(isReady(phrase),false)
+})
+test('combined capture starts even if resume hangs, cancels and releases late tracks',async t=>{
+ const requests=[]
+ let stopped=0,closed=0,resumed=0,grant
+ const pending=new Promise(resolve=>{grant=resolve})
+ const fake=(obj,key,value)=>{
+  const prev=Object.getOwnPropertyDescriptor(obj,key)
+  Object.defineProperty(obj,key,{value,configurable:true})
+  t.after(()=>{if(prev)Object.defineProperty(obj,key,prev);else delete obj[key]})
+ }
+ fake(globalThis,'window',globalThis)
+ fake(globalThis,'AudioContext',class{
+  audioWorklet={addModule:async()=>{}}
+  resume(){resumed++;return new Promise(()=>{})}
+  async close(){closed++}
+ })
+ fake(globalThis,'AudioWorkletNode',class{})
+ fake(navigator,'mediaDevices',{getUserMedia:constraints=>{requests.push(constraints);return pending}})
+ const controller=new AbortController()
+ const job=openMic({video:{facingMode:'user'},signal:controller.signal})
+ assert.equal(resumed,1)
+ assert.equal(requests.length,1)
+ assert.ok(requests[0].audio)
+ assert.equal(requests[0].video.facingMode,'user')
+ controller.abort()
+ await assert.rejects(job,{name:'AbortError'})
+ grant({getTracks:()=>[{stop(){stopped++}},{stop(){stopped++}}]})
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(closed,1)
+ assert.equal(stopped,2)
+})

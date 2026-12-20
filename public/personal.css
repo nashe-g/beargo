@@ -24,8 +24,6 @@ body[data-theme=violet]{--accent:#e3ccff}
 .cam video{width:100%;height:100%;position:absolute;inset:0;transform:scaleX(-1);object-fit:cover;border:3px solid white;border-radius:50%}
 .setup{display:grid;gap:10px;margin:16px auto 8px}
 .setup .btn{width:100%;margin:0;justify-content:center}
-#camera,#mic{background:#332b46;color:white}
-#camera svg,#mic svg{stroke:currentColor;width:18px}
 .warm .btn:disabled{opacity:.4}
 #start:disabled{opacity:.65}
 #message{color:var(--accent)}
@@ -112,3 +110,16 @@ dialog.theater{background:#15101d;color:white;padding:0;overflow:hidden;width:mi
 .labReport div{padding:10px 0;border-top:1px solid #ffffff25}
 .labReport strong{color:var(--accent)}
 .labReport p{margin:3px 0;font-size:14px}
+.warm .cam{width:clamp(120px,21dvh,184px)}
+.warm .cam:has(video:not([hidden])){box-shadow:0 0 0 4px var(--accent),0 0 40px #894bff40}
+.warm .cam video{border-color:#100d19}
+.warm .cam:has(video:not([hidden])) img{visibility:hidden}
+.setup #message{font:700 clamp(19px,4vw,24px)/1.2 Pop;letter-spacing:-.04em;margin:2px 0}
+#soundcheck{display:flex;align-items:center;justify-content:center;height:32px;gap:4px}
+#soundcheck i{background:var(--accent);width:5px;border-radius:6px;transition:height 55ms linear}
+#cancelSetup{font-size:14px;padding:7px;color:#d4cfe1;text-decoration:underline}
+#hint{line-height:1.45;text-wrap:pretty}
+#diagnostic{opacity:.8;font-family:monospace}
+@media(max-height:740px){.warm .cam{width:106px}.warm .setup{gap:7px;margin-top:10px}.warm p{margin:7px 0}}
+
+.warm .cam{margin-bottom:12px}

@@ -1,26 +1,17 @@
 import {show} from './media.js'
-import {clean,judge} from './match.js'
-import {openMic,recognize} from './speech.js'
+import {judge,isReady} from './match.js'
+import {openMic,recognize,setupError} from './speech.js'
 import {step,MAX} from './clock.js'
 import {wake,hit,backing,stopBeat} from './beat.js'
 import {i} from './art.js'
 const $=s=>document.querySelector(s),now=()=>performance.now()
 const wait=n=>new Promise(r=>setTimeout(r,n))
-let mic,cam,rec,voice,calibration,generation=0
-export function stopVoice(){
- generation++;calibration?.abort();voice?.close();voice=mic=null
-}
+let mic,cam,rec,voice,calibration
 export function release(){
- stopVoice();stopBeat()
- cam?.getTracks().forEach(t=>t.stop());cam=null
+ calibration?.abort();voice?.close();voice=mic=cam=null
+ stopBeat()
 }
 addEventListener('pagehide',release)
-export async function camera(v){
- if(cam){cam.getTracks().forEach(t=>t.stop());cam=null;v.srcObject=null;return false}
- cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:540},height:{ideal:720}}})
- v.srcObject=cam;await v.play()
- return true
-}
 function portrait(video){
  if(!video?.videoWidth)return null
  const c=document.createElement('canvas');c.width=c.height=384
@@ -29,34 +20,54 @@ function portrait(video){
  g.drawImage(video,(w-s)/2,(h-s)/2,s,s,0,0,384,384)
  return c.toDataURL('image/jpeg',.78)
 }
-export async function calibrate(status,ok,start,edition,preview,reset){
- wake();stopVoice()
- const token=generation
- const device=await openMic()
- if(token!==generation){device.close();return}
- voice=device;mic=device.stream
+const camView={facingMode:'user',width:{ideal:540},height:{ideal:720}}
+export function checkSetup(){
+ return Boolean(voice?.alive()&&cam?.getVideoTracks().length)
+}
+export async function connect({photoVideo,edition,preview,status,level,verified,reset}){
+ release()
  const controller=calibration=new AbortController()
- let passed=false,pending=false
- const timeout=setTimeout(()=>{
-  if(!passed&&!controller.signal.aborted){stopVoice();reset('No mic check yet. Tap Check mic and say “bear” clearly.')}
- },20000)
- controller.signal.onabort=()=>clearTimeout(timeout)
- status('Say “bear” to check your mic.')
- device.listen(async({clip})=>{
-  if(pending)return
-  pending=true
-  status('Checking…')
-  try{
-   const {text}=await recognize(clip,preview?'studio':'check',preview?'':edition,controller.signal)
-   if(controller.signal.aborted)return
-   const phrase=clean(text)
-   if(passed&&/\bready\b/.test(phrase))start()
-   else if(/\b(bear|bare|beer|bair)\b/.test(phrase)){passed=true;ok()}
-   else status(passed?'Say “ready” or tap Start.':'Heard “'+(text||'…')+'”. Say “bear” again.')
-  }catch(err){
-   if(!controller.signal.aborted){stopVoice();reset(err.message)}
-  }finally{pending=false}
- })
+ const signal=controller.signal
+ let timer,animation,pending=false,stale=0
+ const fail=err=>{if(!signal.aborted){release();reset(err)}}
+ signal.addEventListener('abort',()=>{clearTimeout(timer);cancelAnimationFrame(animation)},{once:true})
+ try{
+  const opening=openMic({video:camView,signal,preview:photoVideo,progress:status})
+  try{wake()}catch{}
+  const device=await opening
+  if(signal.aborted){device.close();return}
+  voice=device;mic=cam=device.stream
+  const samples=new Uint8Array(device.analyser.fftSize)
+  function meter(){
+   if(signal.aborted)return
+   if(!device.alive()){
+    stale||=now()
+    if(now()-stale>2500)return fail(setupError('interrupted','Camera or microphone disconnected. Try again.'))
+   }else stale=0
+   device.analyser.getByteTimeDomainData(samples)
+   let power=0
+   for(const sample of samples)power+=(sample-128)**2
+   level(Math.min(1,Math.sqrt(power/samples.length)/14))
+   animation=requestAnimationFrame(meter)
+  }
+  meter()
+  status('Say “Ready” to start')
+  timer=setTimeout(()=>fail(setupError('silence','No speech detected. Check your mic, then try again.')),20000)
+  device.listen(async({clip})=>{
+   if(pending||signal.aborted)return
+   pending=true;clearTimeout(timer)
+   status('Checking your voice…')
+   try{
+    const {text}=await recognize(clip,preview?'studio':'check',preview?'':edition,signal)
+    if(signal.aborted)return
+    if(!device.alive())return fail(setupError('interrupted','Camera or mic interrupted. Try again.'))
+    // A submitted voice clip plus a valid service response unlocks Start.
+    // Only an explicit positive command should consume the attempt hands-free.
+    verified(isReady(text))
+   }catch(err){fail(setupError('transcription',err.message))}
+   finally{pending=false}
+  })
+ }catch(err){fail(err)}
 }
 function record(){
  const tracks=[...(cam?.getVideoTracks()||[]),...(mic?.getAudioTracks()||[])]

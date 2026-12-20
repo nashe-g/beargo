@@ -1,7 +1,8 @@
 import {evaluate} from './clock.js'
 import {bear,colors,i} from './art.js'
 import {prefs} from './beat.js'
-import {race,release,stopVoice,camera,calibrate} from './run.js'
+import {preloadVoice} from './speech.js'
+import {race,release,connect,checkSetup} from './run.js'
 import {watch,publishClip} from './film.js'
 import {compare} from './clock.js'
 export const $=s=>document.querySelector(s),main=$('main'),dialog=$('dialog')
@@ -114,40 +115,73 @@ function setup(g){
  <h2>${esc(g.title)}</h2>
  <p>${g.count} clues · 30s max</p>
  ${target?`<div class="goal">${face(target)}<span>Beat ${esc(target.name)}</span><b>${metric(target)}</b></div>`:''}
- <p id="ruleset">Say the answer or “pass”. ${g.types.some(t=>t==='audio'||t==='video')?'Use headphones.':''}</p>
+ <p id="ruleset">Say your answer. “Pass” adds 2s. ${g.types.some(t=>t==='audio'||t==='video')?'Use headphones.':''}</p>
  <input id="handle" maxlength="18" aria-label="Nickname" placeholder="Your nickname" value="${esc(localStorage.player)}">
  <div class="setup">
-  <button class="btn" id="camera">${i('camera')} Turn on camera</button>
-  <button class="btn" id="mic" disabled>${i('mic')} Check mic</button>
-  <button class="btn" id="start">Start</button>
- </div>
- <p id="message" role="status"></p></article>`)
+  <div id="soundcheck" aria-hidden="true" hidden></div>
+  <p id="message" role="status" aria-live="polite"></p>
+  <button class="btn" id="enable">${i('camera')} Enable camera &amp; mic</button>
+  <button class="btn" id="start" hidden>Start game ${i('play')}</button>
+  <small id="hint">Say “Ready” to start. Short speech clips go to DeepInfra for transcription. Your replay stays private until you share it.</small>
+  <button id="cancelSetup" hidden>Cancel setup</button>
+  <small id="diagnostic" hidden></small>
+ </div></article>`)
  theme()
- const v=$('#self'),camBtn=$('#camera'),micBtn=$('#mic'),btn=$('#start'),message=s=>$('#message').textContent=s
- let camOn=false,ready=false,busy=false
- const sync=()=>{
-  micBtn.disabled=!camOn||busy
-  btn.disabled=busy
+ preloadVoice().catch(()=>{})
+ const v=$('#self'),enable=$('#enable'),btn=$('#start'),meter=$('#soundcheck'),hint=$('#hint'),cancel=$('#cancelSetup'),diagnostic=$('#diagnostic')
+ const notice=hint.textContent
+ const message=s=>$('#message').textContent=s
+ let ready=false,busy=false
+ const bars=Array.from({length:23},()=>meter.appendChild(document.createElement('i')))
+ const levels=Array(23).fill(0)
+ function level(power){
+  if(meter.hidden)hint.textContent='Mic live · Short speech clips go to DeepInfra.'
+  meter.hidden=false
+  levels.shift();levels.push(power)
+  bars.forEach((bar,j)=>bar.style.height=(4+28*levels[j])+'px')
  }
- $('#camera').onclick=async e=>{
-  const b=e.currentTarget;b.disabled=true
-  try{
-   const on=await camera(v)
-   camOn=on;v.hidden=!on
-   b.innerHTML=i('camera')+(on?' Camera on':' Turn on camera')
-   if(!on){ready=false;stopVoice();micBtn.innerHTML=i('mic')+' Check mic';message('This game needs your camera.')}
-   else message('')
-  }catch{camOn=false;ready=false;message('This game needs your camera.')}
-  b.disabled=false;sync()
+ function reset(err){
+  release();ready=false;busy=false;btn.disabled=false;levels.fill(0)
+  v.hidden=true;enable.hidden=false;enable.disabled=false;btn.hidden=cancel.hidden=meter.hidden=true
+  diagnostic.hidden=!err;hint.textContent=notice
+  enable.textContent=err?'Try again':'Enable camera & mic'
+  message('')
+  if(!err)return
+  const stage=err.stage||err.name||'capture'
+  const denied=['NotAllowedError','SecurityError','permission'].includes(stage)
+  const hardware=['NotFoundError','NotReadableError','OverconstrainedError','AbortError'].includes(stage)
+  message(denied?'Camera & mic access needed':hardware?'Couldn’t open camera and mic':err.message||'Setup interrupted.')
+  const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)
+  const chrome=/CriOS/.test(navigator.userAgent)
+  if(denied)hint.textContent=apple&&chrome?'In iPhone Settings → Apps → Chrome, allow Camera and Microphone. Check site permissions in Chrome, then retry. You can also open this link in Safari.':'Allow camera and microphone in your browser’s site settings and device settings. If you’re in another app, open this link directly in your browser.'
+  else if(hardware)hint.textContent='Close other camera or call apps and try again. Use a browser with camera and microphone access.'
+  else if(apple&&chrome&&stage!=='transcription')hint.textContent='Check Camera and Microphone under Settings → Apps → Chrome, or open in Safari.'
+  diagnostic.textContent='Setup · '+stage
+  console.warn('Beargo setup',stage)
+  try{sessionStorage.setItem('beargoSetupFailure',JSON.stringify({stage,at:Date.now()}))}catch{}
  }
+ enable.onclick=()=>{
+  if(busy||enable.disabled)return
+  enable.disabled=true;enable.hidden=true;cancel.hidden=false;diagnostic.hidden=true
+  message('Opening camera & mic…')
+  hint.textContent='Allow both permissions. Short speech clips go to DeepInfra for transcription.'
+  connect({photoVideo:v,edition:g.id,preview:previewId,status:message,level,reset,
+   verified(command){
+    ready=true;btn.hidden=false
+    message('Mic connected')
+    hint.textContent='Say “Ready” or tap Start game.'
+    if(command&&!dialog.open&&!document.hidden)start()
+   }})
+ }
+ cancel.onclick=()=>reset()
+ addEventListener('pageshow',event=>{if(event.persisted&&v.isConnected&&!busy)reset()})
  const start=async()=>{
-  if(busy||dialog.open)return
-  if(!camOn&&!ready)return message('Please turn on your camera and check your mic to start.')
-  if(!camOn)return message('Please turn on your camera to start.')
-  if(!ready)return message('Please check your mic to start.')
-  busy=true;sync();camBtn.disabled=true;micBtn.disabled=true
+  if(busy||dialog.open||!ready)return
+  if(!checkSetup()||!v.videoWidth)return reset(new Error('Camera or mic interrupted. Try again.'))
+  busy=true;btn.disabled=true;cancel.hidden=true
+  message('You’re in!')
   const name=$('#handle').value.trim()||'Bear'
-  localStorage.player=name
+  try{localStorage.player=name}catch{}
   const prepare=()=>previewId?{cards:previewGame.cards,preview:previewId}:api('begin',{edition:g.id,name,mode:'voice'})
   try{
    const play=await race({root:main,photoVideo:v,prepare,target,esc,face})
@@ -170,16 +204,6 @@ function setup(g){
    }
    await finish()
   }catch(err){release();failure(err)}
- }
- micBtn.onclick=async()=>{
-  if(busy||!camOn||ready)return
-  micBtn.disabled=true
-  try{await calibrate(message,()=>{
-   ready=true;micBtn.innerHTML=i('mic')+' Mic ready';sync()
-   message('Say “ready” or tap Start.')
-  },start,g.id,previewId,error=>{
-   ready=false;micBtn.innerHTML=i('mic')+' Check mic';message(error);sync()
-  })}catch(err){ready=false;stopVoice();message(err.name==='NotAllowedError'?'Allow microphone access to play.':err.message);sync()}
  }
  btn.onclick=start
 }
