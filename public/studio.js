@@ -64,12 +64,22 @@ async function dashboard(){
   <div class="wide"><b>${e(x.title)||'Untitled'}</b><small>${x.date?x.date+' · '+(x.time||'00:00'):'Open play'} · ${x.cards.length} clues</small></div>
   <mark class="${status(x)}">${status(x)}</mark>
   <small>${x.stats.finishes} / ${x.stats.starts} finished<br>${x.stats.avg==null?'—':(x.stats.avg/1000).toFixed(1)+'s'} avg.</small>
-  <button data-edit="${j}">${x.state==='draft'?'Edit':'Duplicate'}</button>
-  ${x.state!=='archived'?'<button data-archive="'+j+'">Archive</button>':''}</article>`).join(''):
+  <button data-edit="${j}">Edit</button>
+  ${x.state==='draft'?'':'<button data-copy="'+j+'">Duplicate</button>'}
+  ${x.state==='released'?'<button data-down="'+j+'">Take down</button>':''}
+  <button data-delete="${j}">Delete</button></article>`).join(''):
   '<div class="empty"><img src="/king.png"><h2>Your first drop starts here.</h2><p>Mix videos, photos, audio and text. Set the order, then play it before anyone else.</p><button id="first" class="primary">Create first game</button></div>'
   action('#first',()=>create())
-  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openGame(lib.games[b.dataset.edit]))
-  document.querySelectorAll('[data-archive]').forEach(b=>b.onclick=async()=>{if(confirm('Remove from the feed and calendar? Existing scores will remain available.')){await request('archive',{id:lib.games[b.dataset.archive].id});dashboard()}})
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editGame(lib.games[b.dataset.edit]))
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>openGame(lib.games[b.dataset.copy],true))
+  document.querySelectorAll('[data-down]').forEach(b=>b.onclick=async()=>{
+   if(!confirm('Take this game down? It will leave the live feed until you publish it again. Existing scores stay available.'))return
+   await request('takedown',{id:lib.games[b.dataset.down].id});dashboard()
+  })
+  document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{
+   if(!confirm('Delete this game permanently? Its scores, links and replays will be removed.'))return
+   await request('delete',{id:lib.games[b.dataset.delete].id});dashboard()
+  })
  }
  if(tab==='Calendar'){
   const dt=new Date(month+'-01T00:00Z'),start=dt.getUTCDay(),days=new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,0)).getUTCDate()
@@ -93,10 +103,17 @@ async function dashboard(){
  if(tab==='Media')picker(out,'browse')
  if(tab==='Question bank')bank(out)
 }
-function openGame(x){
+function openGame(x,copy=false){
  g=structuredClone(x);delete g.stats;g.time??='00:00';delete g.accent
- if(x.state!=='draft'){delete g.id;g.date='';g.title=g.title.slice(0,50)+' copy';dirty=true}
+ if(copy){delete g.id;g.date='';g.title=g.title.slice(0,50)+' copy';dirty=true}
  n=0;edit()
+}
+async function editGame(x){
+ if(x.state!=='draft'){
+  if(!confirm('Take this game down and edit it? It will leave the live feed until you publish again.'))return
+  x=await request('takedown',{id:x.id})
+ }
+ openGame(x)
 }
 function bank(el,cb){
  const cards=lib.games.flatMap(x=>x.cards.filter(c=>c.answers.length))

@@ -233,7 +233,7 @@ function results(){
  <h2>${head}</h2>
  <div class="scoreblock"><div class="meface">${face(own())}</div><div><h1>${sec(me.score)}</h1><b>${me.correct}/${selected.count} correct · ${me.mode}</b></div></div>
  ${target?`<div class="goal">${face(target)} <span>${esc(target.name)} · ${target.mode}</span><b>${metric(target)}</b></div><p>${same?reason:'Voice and keyboard runs aren’t ranked against each other.'}</p>`:''}
- <button class="btn" id="send">${i('share')} Share my time <span>↗</span></button>
+ <button class="btn" id="send">${i('share')} Share my time</button>
  ${target?.video?'<button class="line" id="friend">'+i('play')+' Watch '+esc(target.name)+'’s run '+i('next')+'</button>':''}
  <button class="line" id="own">${i('play')} ${local?.clip||me.video?'Watch my run':'Replay my clues'} ${i('next')}</button>
  <details class="breakdown"><summary>Answer sheet</summary><div></div></details>

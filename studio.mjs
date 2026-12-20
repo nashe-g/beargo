@@ -94,16 +94,43 @@ export async function studio({db,store}){
    }
    return {today:today(),minute:minute(),zone,assets:await db.all('select * from assets order by created desc'),games}
   }
-  if(op==='archive'){
+  if(op==='archive'||op==='takedown'){
    const r=await issued(b.id);must(r,'Unknown game')
-   await db.exec("update issues set state='archived',updated=? where id=?",Date.now(),r.id)
+   const state=op==='takedown'?'draft':'archived'
+   await db.exec('update issues set state=?,updated=? where id=?',state,Date.now(),r.id)
    await db.exec('insert into log values(?,?,?)',r.id,op,Date.now())
+   return decode(await issued(r.id))
+  }
+  if(op==='delete'){
+   const r=await issued(b.id);must(r,'Unknown game')
+   for(const p of await db.all('select id from performances where edition=?',r.id)){
+    for(const f of await db.all('select * from footage where performance=?',p.id))await store.removeMedia(f.id,f.url)
+    await db.exec('delete from footage where performance=?',p.id)
+    await db.exec('delete from score_images where performance=?',p.id)
+   }
+   await db.exec('delete from performances where edition=?',r.id)
+   await db.exec('delete from pulse_events where edition=?',r.id)
+   for(const room of await db.all('select id from rooms where edition=?',r.id)){
+    for(const run of await db.all('select id from runs where room=?',room.id)){
+     const media=await db.one('select url from media where id=?',run.id)
+     if(media)await store.removeMedia(run.id,media.url)
+     await db.exec('delete from media where id=?',run.id)
+     await db.exec('delete from stamps where run=?',run.id)
+    }
+    await db.exec('delete from reigns where room=?',room.id)
+    await db.exec('delete from runs where room=?',room.id)
+    await db.exec('delete from rooms where id=?',room.id)
+   }
+   await db.exec('delete from attached where issue=?',r.id)
+   await db.exec('delete from log where issue=?',r.id)
+   await db.exec('delete from issues where id=?',r.id)
    return {}
   }
   if(op==='save'||op==='publish'){
    const final=op==='publish',g=await normalize(b,final),id=b.id||uid()
    const old=await issued(id)
-   if(b.id)must(old?.state==='draft'&&b.updated===old.updated,'This draft changed. Reload before editing.')
+   if(b.id)must(old&&b.updated===old.updated,'This draft changed. Reload before editing.')
+   if(b.id)must(old.state==='draft','Take the game down before editing.')
    const updated=Date.now()
    if(db.pg)await db.exec('insert into issues(id,state,slot,body,updated) values(?,?,?,?,?) on conflict (id) do update set state=excluded.state,slot=excluded.slot,body=excluded.body,updated=excluded.updated',id,final?'released':'draft',g.date,JSON.stringify(g),updated)
    else await db.exec('insert or replace into issues values(?,?,?,?,?)',id,final?'released':'draft',g.date,JSON.stringify(g),updated)

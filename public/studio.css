@@ -91,7 +91,8 @@ header{padding:12px 4%;box-shadow:0 2px 15px #30125806}
 .game{padding:15px 20px}
 .game b{font:700 19px Pop;letter-spacing:-.04em}
 .game small{margin-top:4px}
-.game [data-archive]{color:#675c7d;background:transparent}
+.game [data-down],.game [data-delete]{color:#675c7d;background:transparent}
+.game [data-delete]{color:#9b2944}
 .game mark{font-weight:bold;text-transform:capitalize}
 .editor{margin-top:23px}
 .settings{display:grid;grid-template-columns:1.25fr 1.6fr .8fr 1fr .95fr .94fr;padding:18px;gap:12px}
