@@ -51,7 +51,6 @@ export async function studio({db,store}){
   const g={title:text(b.title,58),teaser:text(b.teaser,140),cover:text(b.cover),date:text(b.date,10),theme:['violet','pink','ice','lime'].includes(b.theme)?b.theme:'violet',notes:text(b.notes,500)}
   g.time=g.date&&b.time?String(b.time):'00:00'
   must(/^([01]\d|2[0-3]):[0-5]\d$/.test(g.time),'Choose a valid release time')
-  g.accent=/^#[a-f0-9]{6}$/i.test(b.accent)?String(b.accent):''
   must(!g.date||/^\d{4}-\d\d-\d\d$/.test(g.date)&&Number.isFinite(Date.parse(g.date))&&new Date(g.date).toISOString().startsWith(g.date),'Invalid date')
   if(final){
    must(g.title,'Give the game a title')
@@ -65,7 +64,6 @@ export async function studio({db,store}){
   for(const [k,v] of b.cards.entries()){
    must(Array.isArray(v.answers)&&v.answers.length<=30&&v.answers.every(a=>String(a).length<=80),'Use up to 30 answers of 80 characters each.')
    const q={asset:text(v.asset),prompt:text(v.prompt,150),answers:[...new Set(v.answers.map(a=>text(a,80)).filter(Boolean))].slice(0,30),seconds:Number(v.seconds),effect:text(v.effect),clip:Number(v.clip)||0,start:Number(v.start)||0,silent:!!v.silent,after:text(v.after,100)}
-   q.difficulty=['easy','medium','hard'].includes(v.difficulty)?v.difficulty:'medium'
    q.volume=Number(v.volume??100)
    must(Number.isFinite(q.volume)&&q.volume>=0&&q.volume<=100,'Volume must be between 0 and 100')
    q.loop=v.loop==null?!q.start&&!q.clip:!!v.loop

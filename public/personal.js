@@ -61,7 +61,7 @@ async function home(){
   const resp=await fetch('/studio/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Studio':'1'},body:JSON.stringify({id:previewId})})
   previewGame=await resp.json()
   if(!resp.ok)throw Error(previewGame.error)
-  selected={accent:previewGame.accent,count:previewGame.cards.length,types:previewGame.cards.map(q=>q.type),cover:previewGame.cover}
+  selected={count:previewGame.cards.length,types:previewGame.cards.map(q=>q.type),cover:previewGame.cover}
   return setup({...selected,title:previewGame.title||'Studio preview',theme:previewGame.theme})
  }
  const {games,recent,upcoming}=await api('feed'),lead=games[0]
@@ -89,7 +89,7 @@ function face(user){
 }
 function theme(){
  document.body.dataset.theme=selected.theme
- document.body.style.setProperty('--accent',selected.accent||'')
+ document.body.style.removeProperty('--accent')
 }
 const metric=user=>user.correct+'/'+selected.count+' · '+sec(user.score)
 function invite(info){

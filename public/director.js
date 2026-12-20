@@ -2,15 +2,10 @@ import {clean,matches} from './match.js'
 const $=s=>document.querySelector(s)
 export function balance(g){
  const notes=[],seen=new Map()
- let estimate=0
  g.cards.forEach((q,j)=>{
   const name='Clue '+(j+1)
-  const pace={easy:1.6,medium:2.7,hard:4.3}[q.difficulty]||2.7
-  estimate+=Math.min(q.seconds,pace)
   if(!q.prompt&&!q.asset)notes.push(name+' needs media or a prompt.')
   if(!q.answers.length)notes.push(name+' needs an answer.')
-  if(q.difficulty==='hard'&&!j)notes.push('Try an easier opener to build momentum.')
-  if(q.seconds<pace)notes.push(name+' may need a longer clock.')
   if(q.clip>q.seconds)notes.push(name+' has a clip longer than its clock.')
   if(q.answers.length>30||q.answers.some(a=>a.length>80))notes.push(name+' exceeds 30 aliases or 80 characters per answer.')
   for(const word of q.answers){
@@ -24,23 +19,16 @@ export function balance(g){
    }
   }
  })
- if(estimate>30)notes.unshift('Likely over 30s. Trim the sequence or ease a hard clue.')
  const box=$('#checks')
+ if(!box)return
+ if(!notes.length){box.hidden=true;box.replaceChildren();return}
+ box.hidden=false
  const title=document.createElement('summary')
- title.textContent=notes.length?notes.length+' editorial notes':'Ready for rehearsal'
+ title.textContent=notes.length+' editorial notes'
  box.replaceChildren(title)
  for(const note of new Set(notes)){
   const p=document.createElement('p');p.textContent=note;box.append(p)
  }
- $('#pace').textContent='~'+Math.round(estimate)+'s / 30s'
- $('#track').replaceChildren(...g.cards.map((q,j)=>{
-  const el=document.createElement('button')
-  el.style.flex=q.seconds;el.className=q.difficulty||'medium'
-  el.title='Clue '+(j+1)+' · '+el.className+' · '+q.seconds+'s'
-  el.setAttribute('aria-label',el.title)
-  el.onclick=()=>document.querySelectorAll('[data-index]')[j].click()
-  return el
- }))
 }
 let speech
 export function stopTest(){

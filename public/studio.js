@@ -4,7 +4,7 @@ import {i} from './art.js'
 const $=s=>document.querySelector(s),main=$('main'),modal=$('dialog')
 const e=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 let lib,g,n=0,dirty=false,tab='Games',timeout,month,working=false
-const blank=()=>({difficulty:'medium',volume:100,loop:false,freeze:true,answers:[],seconds:5,start:0,clip:0,prompt:'',asset:'',effect:'plain',type:'text'})
+const blank=()=>({volume:100,loop:false,freeze:true,answers:[],seconds:5,start:0,clip:0,prompt:'',asset:'',effect:'plain',type:'text'})
 const logo='<a href="/admin" class="brand"><img src="/king.png">beargo<span>studio</span></a>'
 function note(msg){$('aside').textContent=msg;clearTimeout(timeout);timeout=setTimeout(()=>$('aside').textContent='',4000)}
 window.onbeforeunload=ev=>{if(dirty){ev.preventDefault();ev.returnValue=true}}
@@ -46,7 +46,7 @@ function top(tools=''){
  return '<header>'+logo+'<nav>'+tools+'</nav></header>'
 }
 function create(date=''){
- g={title:'',date,time:'00:00',accent:'',teaser:'',theme:'violet',cover:'',cards:[blank()]};dirty=false;n=0;edit()
+ g={title:'',date,time:'00:00',teaser:'',theme:'violet',cover:'',cards:[blank()]};dirty=false;n=0;edit()
 }
 async function dashboard(){
  stopTest();lib=await request('list');dirty=false;g=null;month??=lib.today.slice(0,7)
@@ -94,7 +94,7 @@ async function dashboard(){
  if(tab==='Question bank')bank(out)
 }
 function openGame(x){
- g=structuredClone(x);delete g.stats;g.time??='00:00';g.accent??=''
+ g=structuredClone(x);delete g.stats;g.time??='00:00';delete g.accent
  if(x.state!=='draft'){delete g.id;g.date='';g.title=g.title.slice(0,50)+' copy';dirty=true}
  n=0;edit()
 }
@@ -144,18 +144,17 @@ const label=(name,key,type='text',max=120)=>`<label>${name}<input id="${key}" ty
 const options=(key,values)=>'<select id="'+key+'">'+values.map(x=>'<option>'+x+'</option>').join('')+'</select>'
 function edit(){
  stopTest()
- for(const c of g.cards){c.difficulty??='medium';c.volume??=100;c.loop??=!c.start&&!c.clip;c.freeze??=true}
+ for(const c of g.cards){delete c.difficulty;c.volume??=100;c.loop??=!c.start&&!c.clip;c.freeze??=true}
 
  const q=g.cards[n],av=['video','audio'].includes(q.type)
  main.innerHTML=top('<button id="exit">Close</button><button id="save">Save draft</button><button id="preview">Rehearse</button><button class="primary" id="publish">Publish</button>')+`
  <section class="editor"><div class="row"><h2>Drop editor</h2><small id="saved"></small></div>
  <div class="settings">${label('Game title','title','text',58)}${label('Short hook','teaser','text',140)}
  <label>Accent${options('theme',['violet','pink','ice','lime'])}</label>
- <label>Custom color<input id="accent" type="color" value="${g.accent||'#ceff49'}"></label>
  ${label('Daily date','date','date')}${label('Release time','time','time')}
  <button id="cover">${g.cover?'<img src="'+src(g.cover)+'"> Change cover':'+ Cover image'}</button></div>
- <small>${e(lib.zone)} · Daily games end at midnight. Leave the date blank for open play. Choosing a preset clears custom color.</small>
- <div class="pacing"><strong id="pace"></strong><div id="track"></div><small>Estimated pace · easy / medium / hard</small><details id="checks"></details></div>
+ <small>${e(lib.zone)} · Daily games end at midnight. Leave the date blank for open play.</small>
+ <details id="checks" class="notes" hidden></details>
  <div class="workspace">
  <article class="sequence"><div class="row"><b>Clues · ${g.cards.length}</b><button id="add">+ Add</button></div>
  <div class="rail">${g.cards.map((c,k)=>`<button draggable="true" data-index="${k}" class="${k===n?'on':''}">${k+1}. ${e(c.answers[0])||c.type}<small>${c.seconds}s</small></button>`).join('')}</div>
@@ -166,7 +165,7 @@ function edit(){
  ${label(q.emoji?'Emoji puzzle':q.asset?'Overlay prompt (optional)':'On-screen prompt','prompt','text',150)}
  ${label('Answer first, then aliases separated by commas','answers','text',1600)}
  <details class="test"><summary>Test voice &amp; alternate pronunciations</summary><p>Try an English answer. Your browser may send audio to its speech provider.</p><div class="row"><input aria-label="Test transcript" id="tryWords" placeholder="Or type a transcript"><button id="tryMic">Test mic</button></div><small id="transcript" role="status"></small></details>
- <div class="row"><label>Difficulty${options('difficulty',['easy','medium','hard'])}</label><label>Seconds${options('seconds',[3,5,8,10,12])}</label>
+ <div class="row"><label>Seconds${options('seconds',[3,5,8,10,12])}</label>
  ${av?label('Start (s)','start','number')+label('Clip (s)','clip','number'):q.type==='image'?'<label>Reveal'+options('effect',['plain','zoom','blur','shadow','pixel'])+'</label>':''}
  ${q.type==='video'?'<label>Mute clip<input type="checkbox" id="silent"></label>':''}</div>
  ${av?'<div class="row"><label>Volume<input type="range" id="volume" min="0" max="100"></label><label>Repeat<input id="loop" type="checkbox"></label>'+(q.type==='video'?'<label>Hold last frame<input id="freeze" type="checkbox"></label>':'')+'</div>':''}
@@ -188,19 +187,17 @@ function edit(){
   }
   box.style.setProperty('--speed',q.seconds*.87+'s');void box.offsetWidth;box.className=q.effect
   if($('#freeze'))$('#freeze').disabled=q.loop||!q.clip
-  $('.viewer').className='viewer '+g.theme;$('.viewer').style.backgroundColor=g.accent||''
+  $('.viewer').className='viewer '+g.theme
  }
  update();action('#refresh',update)
- for(const id of ['title','teaser','theme','date','prompt','answers','seconds','start','clip','silent','after','effect','difficulty','volume','loop','freeze','time','accent']){
+ for(const id of ['title','teaser','theme','date','prompt','answers','seconds','start','clip','silent','after','effect','volume','loop','freeze','time']){
   const input=$('#'+id);if(!input)continue
-  const obj=['title','teaser','theme','date','time','accent'].includes(id)?g:q
+  const obj=['title','teaser','theme','date','time'].includes(id)?g:q
   if(id==='clip'||id==='start'){input.step=0.1;input.min=0}
   if(input.type==='checkbox')input.checked=q[id]
-  else if(id==='accent')input.value=g.accent||'#ceff49'
   else input.value=id==='answers'?q.answers.join(', '):obj[id]??''
   input.oninput=()=>{
    obj[id]=id==='answers'?input.value.split(',').map(v=>v.trim()).filter(Boolean):input.type==='checkbox'?input.checked:['seconds','start','clip','volume'].includes(id)?Number(input.value):input.value
-   if(id==='theme'){g.accent='';$('#accent').value='#ceff49'}
    if(id==='seconds')$('[data-index="'+n+'"] small').textContent=q.seconds+'s'
    dirty=true;statusLine();update()
    if(id==='answers')$('[data-index="'+n+'"]').firstChild.textContent=(n+1)+'. '+(q.answers[0]||q.type)
@@ -249,10 +246,6 @@ function edit(){
   action('#endTest',()=>modal.close());modal.showModal()
  })
  action('#publish',async()=>{
-  if(g.accent){
-   const [r,green,b]=g.accent.slice(1).match(/../g).map(x=>parseInt(x,16))
-   if(r*.299+green*.587+b*.114<135)return note('Choose a brighter accent for readability on dark screens.')
-  }
   if(!confirm('Publish “'+g.title+'” with '+g.cards.length+' clues '+(g.date?'on '+g.date+' at '+g.time+' in '+lib.zone:'now for open play')+'? The order and answers will be locked.'))return
   await save(true);await dashboard();note('Published')
  })

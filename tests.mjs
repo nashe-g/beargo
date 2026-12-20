@@ -110,13 +110,12 @@ test('personal links, attempts, score integrity and replay gate',async t=>{
  const {today}=await admin('list')
  const cards=Array.from({length:3},()=>({prompt:'Test',answers:['yes','correct'],seconds:5,effect:'plain'}))
  const pic=await admin('upload',readFileSync('public/king.png'),'image/png')
- const scheduled={title:'Later',date:today,time:'23:59',accent:'#00ffee',cards:[{...cards[0],asset:pic.id,effect:'pixel',difficulty:'hard'}]}
+ const scheduled={title:'Later',date:today,time:'23:59',cards:[{...cards[0],asset:pic.id,effect:'pixel'}]}
  await assert.rejects(admin('publish',{...scheduled,time:'25:30'}))
  const draft=await admin('save',scheduled)
- assert.equal(draft.cards[0].difficulty,'hard')
+ assert.equal(draft.cards[0].effect,'pixel')
  const updated=await admin('save',{...draft,title:'Changed'})
  const later=await admin('publish',updated)
- assert.equal(later.accent,scheduled.accent)
  assert.equal(later.title,'Changed')
  assert.equal(later.time,'23:59')
  if((await admin('list')).minute<'23:59'){
