@@ -100,3 +100,8 @@ CREATE TABLE IF NOT EXISTS footage(
  secret TEXT NOT NULL, url TEXT, expires BIGINT NOT NULL, UNIQUE(performance,part)
 );
 CREATE INDEX IF NOT EXISTS film_expiry ON footage(expires);
+
+CREATE TABLE IF NOT EXISTS pulse_events(
+ edition TEXT NOT NULL, kind TEXT NOT NULL, guest TEXT NOT NULL,
+ PRIMARY KEY(edition,kind,guest)
+);

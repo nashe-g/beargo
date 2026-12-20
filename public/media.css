@@ -14,3 +14,5 @@
 @keyframes shadow{0%,70%{filter:brightness(0) invert(1)}100%{filter:brightness(1)}}
 .tapclip{position:absolute;background:#baff45;color:#111;padding:18px;border-radius:32px}
 #object.stopped .bars i{animation-play-state:paused;transform:scaleY(.15)}
+#object .pixels{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+#object .prompt.emoji{font-size:clamp(32px,7vh,70px);letter-spacing:.05em}

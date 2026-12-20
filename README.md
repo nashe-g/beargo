@@ -21,11 +21,20 @@ A push to `main` updates the live site. Keep `vercel.json`, `schema.sql`, and th
 2. In this folder run `node server.mjs`. Keep that terminal running.
 3. Open http://localhost:3000/admin and paste the key from the newly created plain text file **data/studio.key**. Never put the key in a URL or send it to players. If STUDIO_KEY is set instead, use its value.
 4. Select **New game**. Add a title and short hook. Add a cover photo or keep the crowned bear. Leave the date blank for an always-available game. Choose today or a future date for an exclusive daily edition. Dates use America/Chicago by default.
-5. Upload your first clue, write a text clue, or combine a prompt with an upload. Enter the answer and comma-separated aliases. Add more clues, save the draft, and use **Playtest**. This opens a private tab with the real player. It won't create a score or a link.
+5. Upload your first clue, write a text clue, or combine a prompt with an upload. Enter the answer and comma-separated aliases. Add more clues, save the draft, and use **Rehearse**. This opens a phone-sized private preview with the real player. It won't create a score or a link.
 6. **Publish** locks the game. Visit http://localhost:3000 in a fresh tab or reload the home page. Play once, then select **Share my time** and **Get my link**. Test the link in a different browser profile. A tab with the same guest cookie is still you.
 7. For other phones use an HTTPS deployment. A localhost link only works on the device running the server.
 
 The app ships with **zero games**. The first screen says “No drops yet.” The bear is branding. There is no game generator, question fallback, seed pack or practice bot. A static file preview cannot run Studio.
+
+## Studio workflow
+
+- Select a calendar day and release time in the displayed editorial time zone. A daily release ends at local midnight. The default is 00:00. Open games ignore the time. A date today with a time already past goes live immediately. An existing game remains on its original schedule until archived.
+- Use the preset theme or choose a bright custom accent. Select a different preset to reset it. Add text, emoji or media with an optional overlaid prompt. Combine zoom, blur, silhouette or pixel reveals across photo clues.
+- Drag clues into order or use the arrows. Difficulty labels estimate 1.6, 2.7 and 4.3 seconds per clue, capped at its time limit. These are editorial estimates. They do not change the player clock. Expand the notes row for potential conflicts and pacing concerns.
+- Enter alternatives as comma-separated aliases. Expand Test voice for the same English phrase matcher used by the game. Try different pronunciations and add common transcriptions. The typed transcript test also works without microphone access.
+- Save before leaving. Rehearse saves a draft automatically and lets you play through a scorecard preview. Rehearsals never enable links, count as attempts or upload recordings. Publishing locks the edition.
+- Analytics covers Beat My Time runs. Plays include starts, including abandoned attempts. Think time excludes the pass penalty. Invite conversion counts first-time invite visitors who later completed that edition in the same browser. Replay starts count unique guests starting at least one friend replay, divided by guests offered a replay, including those who still had to play. These are guest counts per edition, not verified identities, full watches or confirmed social sends. Link and playback events only begin after upgrade. The Games list also includes legacy room statistics.
 
 ## Directing the round
 
@@ -37,7 +46,7 @@ Write 1–24 clues in any order. Choose a 3, 5, 8, 10 or 12 second clock per clu
 - Text — use a short phrase, initials, a quote or visual riddle. A prompt can also accompany any media. Keep prompts and after-answer punchlines short enough for a phone.
 - Add optional punchlines for the post-game answer sheet. Hide the answer from cover art, title, prompt and teaser. The cover and teaser are public at release.
 - File support: JPEG, PNG, WebP, GIF, MP4, WebM, MP3, M4A, WAV and Ogg. Maximum 32 MiB each. Use browser-compatible encodings e.g. H.264/AAC MP4, MP3 or AAC. The app validates file signatures, not codec compatibility. Check playback in the target browsers. Remove EXIF and private metadata before uploading.
-- Clip start and length are **playback controls**, not destructive edits. A zero length uses the available playback up to the timer, looping from the beginning for shorter clips with zero offset. Trims are approximate. Upload pre-cut media if exact timing matters or any part of a file should stay private. Upload only content you have permission to share.
+- Clip start and length are **playback controls**, not destructive edits. A zero length uses the available playback up to the timer, with Repeat controlling looping. For a freeze, select a nonzero clip length, disable Repeat and enable Hold last frame. Browser volume adjustment support varies by device. Trims are approximate. Upload pre-cut media if exact timing matters or any part of a file should stay private. Upload only content you have permission to share.
 - Use Save draft before navigating away. Studio uses manual saves. Duplicate a published game to revise it. The question bank reuses copies of previously saved clues. Media is a reusable library. Archive removes a game from the feed. Existing rooms keep their original snapshots and media.
 - One scheduled release per local date. The server checks the calendar on each request. No cron service is required. If no daily game is due, any open games are still available. When nothing is available, the lobby shows the next scheduled date if known. Refresh an already open page after publishing.
 - Game rows show total starts, finishes and average total time from actual runs, including legacy rooms. These are not unique visitor counts.
@@ -52,7 +61,7 @@ Write 1–24 clues in any order. Choose a 3, 5, 8, 10 or 12 second clock per clu
 
 ## Updating an existing installation
 
-Preserve the database and Blob store. Back up before deployment. The schema adds performances and footage tables and indexes automatically on server startup. No new environment variables. New scores are independent of legacy /c/ rooms, which retain their original rules and links. Use a preview deployment with isolated storage first. Test a published drop in two guest profiles, including mic access, replay playback after completing the game, private link revocation and an existing room. Verify on mobile Safari and Chrome with actual devices. No production changes are made by extracting this archive.
+Preserve the database and Blob store. Back up before deployment. The schema adds performances, footage and pulse_events tables and indexes automatically on server startup. No new environment variables. New scores are independent of legacy /c/ rooms, which retain their original rules and links. Use a preview deployment with isolated storage first. Test a published drop in two guest profiles, including mic access, replay playback after completing the game, private link revocation and an existing room. Verify on mobile Safari and Chrome with actual devices. No production changes are made by extracting this archive.
 
 ## Operation
 
@@ -67,7 +76,7 @@ Preserve the database and Blob store. Back up before deployment. The schema adds
       docker run --rm -p 127.0.0.1:3000:3000 -v beargo-data:/app/data beargo
 
   For hosting put the app behind HTTPS, pass a protected STUDIO_KEY, set SECURE_COOKIE=1 and limit access to Studio. Allow 32 MiB upload bodies and HTTP range requests. Serve from the origin root. Do not serve the data directory or source tree. No automatic hosting or public deployment is included.
-- Run `node --test tests.mjs` for an isolated integration test. Optional FIXTURES points at a folder with test.mp4 and test.wav to cover those uploads as well. Tests create and discard their own temporary content. Verify camera, speech, mobile keyboard, sound permissions and the Playtest flow on real devices before launch.
+- Run `node --test tests.mjs` for an isolated integration test. Optional FIXTURES points at a folder with test.mp4 and test.wav to cover those uploads as well. Tests create and discard their own temporary content. Verify camera, speech, mobile keyboard, sound permissions and the Rehearse flow on real devices before launch.
 
 ## Boundaries
 

@@ -1,3 +1,4 @@
+import {insights} from './lib/insights.mjs'
 import {randomBytes,timingSafeEqual,createHash} from 'node:crypto'
 import {writeFileSync,readFileSync,existsSync} from 'node:fs'
 import {insertIgnore,hosted} from './lib/db.mjs'
@@ -9,6 +10,8 @@ const text=(s,max=120)=>String(s||'').trim().slice(0,max)
 function must(test,message){if(!test)throw Error(message)}
 const zone=process.env.EDITOR_TZ||'America/Chicago'
 const format=new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'})
+const wall=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+const minute=()=>wall.format(new Date())
 const today=()=>format.format(new Date())
 export const checkType=(buf,type)=>{
  const matches=s=>buf.subarray(0,s.length/2).toString('hex')===s
@@ -40,11 +43,15 @@ export async function studio({db,store}){
   return row?.expires>Date.now()
  }
  const issued=id=>db.one('select * from issues where id=?',id)
- const live=r=>r?.state==='released'&&(!r.slot||r.slot===today())
+ const released=r=>!r.slot||r.slot<today()||r.slot===today()&&(JSON.parse(r.body).time||'00:00')<=minute()
+ const live=r=>r?.state==='released'&&(!r.slot||r.slot===today()&&released(r))
  const decode=row=>({...JSON.parse(row.body),id:row.id,date:row.slot,state:row.state,updated:row.updated})
- const library=async()=>(await db.all("select * from issues where state='released' and (slot='' or slot=?) order by slot desc,updated desc",today())).map(decode)
+ const library=async()=>(await db.all("select * from issues where state='released' and (slot='' or slot=?) order by slot desc,updated desc",today())).filter(live).map(decode)
  async function normalize(b,final){
   const g={title:text(b.title,58),teaser:text(b.teaser,140),cover:text(b.cover),date:text(b.date,10),theme:['violet','pink','ice','lime'].includes(b.theme)?b.theme:'violet',notes:text(b.notes,500)}
+  g.time=g.date&&b.time?String(b.time):'00:00'
+  must(/^([01]\d|2[0-3]):[0-5]\d$/.test(g.time),'Choose a valid release time')
+  g.accent=/^#[a-f0-9]{6}$/i.test(b.accent)?String(b.accent):''
   must(!g.date||/^\d{4}-\d\d-\d\d$/.test(g.date)&&Number.isFinite(Date.parse(g.date))&&new Date(g.date).toISOString().startsWith(g.date),'Invalid date')
   if(final){
    must(g.title,'Give the game a title')
@@ -56,18 +63,26 @@ export async function studio({db,store}){
   if(final)must(b.cards.length,'Add a clue')
   g.cards=[]
   for(const [k,v] of b.cards.entries()){
+   must(Array.isArray(v.answers)&&v.answers.length<=30&&v.answers.every(a=>String(a).length<=80),'Use up to 30 answers of 80 characters each.')
    const q={asset:text(v.asset),prompt:text(v.prompt,150),answers:[...new Set(v.answers.map(a=>text(a,80)).filter(Boolean))].slice(0,30),seconds:Number(v.seconds),effect:text(v.effect),clip:Number(v.clip)||0,start:Number(v.start)||0,silent:!!v.silent,after:text(v.after,100)}
+   q.difficulty=['easy','medium','hard'].includes(v.difficulty)?v.difficulty:'medium'
+   q.volume=Number(v.volume??100)
+   must(Number.isFinite(q.volume)&&q.volume>=0&&q.volume<=100,'Volume must be between 0 and 100')
+   q.loop=v.loop==null?!q.start&&!q.clip:!!v.loop
+   q.freeze=!!v.freeze
+   q.emoji=!!v.emoji
    const asset=q.asset&&await db.one('select * from assets where id=?',q.asset)
    must(!q.asset||asset,'File missing')
    must(q.answers.every(a=>!['pass','skip'].includes(a.toLowerCase())),'Pass and skip are reserved voice commands.')
    q.type=asset?asset.mime.split('/')[0]:'text'
-   must([3,5,8,10,12].includes(q.seconds)&&['plain','zoom','blur','shadow'].includes(q.effect)&&q.start>=0&&q.start<86400&&q.clip>=0&&q.clip<=q.seconds,'Check timing or reveal. Clip length cannot exceed the clue timer.')
+   must([3,5,8,10,12].includes(q.seconds)&&['plain','zoom','blur','shadow','pixel'].includes(q.effect)&&q.start>=0&&q.start<86400&&q.clip>=0&&q.clip<=q.seconds,'Check timing or reveal. Clip length cannot exceed the clue timer.')
    if(final)must((q.asset||q.prompt)&&q.answers.length,'Check clue '+(k+1)+': add media or text and an answer')
    g.cards.push(q)
   }
   return g
  }
  async function action(op,b){
+  if(op==='insights'){must(await issued(b.id),'Unknown game');return insights(db,b.id)}
   if(op==='preview'){const r=await issued(b.id);must(r,'Unknown game');return decode(r)}
   if(op==='list'){
    const games=[]
@@ -79,7 +94,7 @@ export async function studio({db,store}){
     stats.avg=stats.finishes?Math.round(ms/stats.finishes):null
     games.push({...decode(r),stats})
    }
-   return {today:today(),zone,assets:await db.all('select * from assets order by created desc'),games}
+   return {today:today(),minute:minute(),zone,assets:await db.all('select * from assets order by created desc'),games}
   }
   if(op==='archive'){
    const r=await issued(b.id);must(r,'Unknown game')
@@ -112,7 +127,7 @@ export async function studio({db,store}){
  }
  async function serveAsset(req,res,key){
   const item=await db.one('select * from assets where id=?',key)
-  const publicAsset=await db.one("select 1 as n from attached join issues on issue=issues.id where asset=? and ((state='released' and slot='') or (state='released' and slot<=?) or exists(select 1 from rooms where edition=issues.id) or exists(select 1 from performances where edition=issues.id))",key,today())
+  const publicAsset=(await db.all("select issues.*,case when exists(select 1 from rooms where edition=issues.id) or exists(select 1 from performances where edition=issues.id) then 1 else 0 end as played from attached join issues on issue=issues.id where asset=?",key)).some(r=>r.played||r.state==='released'&&released(r))
   if(!item||(!await auth(req)&&!publicAsset))return res.writeHead(404).end()
   const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/)
   const start=Number(range?.[1]||0),end=Math.min(Number(range?.[2]||item.bytes-1),item.bytes-1)
@@ -183,6 +198,9 @@ export async function studio({db,store}){
    send(result)
   }catch(e){res.statusCode=400;send({error:e.code?'Studio could not save':e.message})}
  }
- async function upcoming(){return (await db.one("select slot from issues where slot>? and state='released' order by slot limit 1",today()))?.slot}
+ async function upcoming(){
+  const row=(await db.all("select slot,body from issues where slot>=? and state='released' order by slot limit 2",today())).find(r=>!released(r))
+  return row?.slot
+ }
  return {handle,library,live,issued,decode,upcoming,auth}
 }

@@ -53,7 +53,7 @@ export async function watch(user,local,api,esc,face){
     index=j;m?.pause?.()
     m=render(el('#object'),q)
     if(m?.play){
-     m.volume=file ? 0.28 : 0.85
+     m.volume=(q.volume??100)/100*(file ? 0.28 : 0.85)
      m.currentTime=q.start+Math.max(0,(t-row.at)/1000)
      if(!paused)m.play().catch(()=>{})
     }
@@ -76,11 +76,15 @@ export async function watch(user,local,api,esc,face){
    if(!file&&t>=duration){finished=true;stop();return}
    raf=requestAnimationFrame(draw)
   }
+  let reported=false
   async function toggle(){
    if(!paused)return stop()
    if(finished){t=0;index=-1;finished=false;if(file)v.currentTime=0}
    if(file)try{await v.play()}catch{el('.toggle').textContent='Tap to play';return}
    if(!modal.open)return
+   if(!reported&&user.id!==location.pathname.split('/')[2]&&file){
+    reported=true;api('watch',{id:user.id}).catch(()=>{})
+   }
    paused=false;base=performance.now()-t;el('.toggle').textContent='Pause'
    m?.play?.().catch(()=>{});draw()
   }

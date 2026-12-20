@@ -1,9 +1,10 @@
+import {balance,voice,stopTest,report} from './director.js'
 import {src,render} from './media.js'
 import {i} from './art.js'
 const $=s=>document.querySelector(s),main=$('main'),modal=$('dialog')
 const e=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 let lib,g,n=0,dirty=false,tab='Games',timeout,month,working=false
-const blank=()=>({answers:[],seconds:5,start:0,clip:0,prompt:'',asset:'',effect:'plain',type:'text'})
+const blank=()=>({difficulty:'medium',volume:100,loop:false,freeze:true,answers:[],seconds:5,start:0,clip:0,prompt:'',asset:'',effect:'plain',type:'text'})
 const logo='<a href="/admin" class="brand"><img src="/king.png">beargo<span>studio</span></a>'
 function note(msg){$('aside').textContent=msg;clearTimeout(timeout);timeout=setTimeout(()=>$('aside').textContent='',4000)}
 window.onbeforeunload=ev=>{if(dirty){ev.preventDefault();ev.returnValue=true}}
@@ -39,19 +40,19 @@ function login(){
  main.innerHTML=`<form id="login"><img class="mascot" src="/king.png"><h1>Studio<span>.</span></h1><p>Behind the scenes at beargo.</p><label>Studio key<input required type="password" autocomplete="current-password" id="key"></label><button class="primary">Sign in ${i('next')}</button><small>Server owner? See data/studio.key or your STUDIO_KEY setting.</small><a href="/">Back to beargo</a></form>`
  $('#login').onsubmit=async ev=>{ev.preventDefault();await request('login',{key:$('#key').value});await dashboard()}
 }
-const status=x=>x.state!=='released'?x.state:x.date&&x.date>lib.today?'scheduled':x.date&&x.date<lib.today?'ended':'live'
+const status=x=>x.state!=='released'?x.state:x.date&&(x.date>lib.today||x.date===lib.today&&(x.time||'00:00')>lib.minute)?'scheduled':x.date&&x.date<lib.today?'ended':'live'
 const action=(s,cb)=>{const el=$(s);if(el)el.onclick=cb}
 function top(tools=''){
  return '<header>'+logo+'<nav>'+tools+'</nav></header>'
 }
 function create(date=''){
- g={title:'',date,teaser:'',theme:'violet',cover:'',cards:[blank()]};dirty=false;n=0;edit()
+ g={title:'',date,time:'00:00',accent:'',teaser:'',theme:'violet',cover:'',cards:[blank()]};dirty=false;n=0;edit()
 }
 async function dashboard(){
- lib=await request('list');dirty=false;g=null;month??=lib.today.slice(0,7)
+ stopTest();lib=await request('list');dirty=false;g=null;month??=lib.today.slice(0,7)
  main.innerHTML=top('<a href="/" target="_blank">Player ↗</a><button id="logout">Log out</button>')+`
- <section><div class="row"><div><small>${lib.today} / ${e(lib.zone)}</small><h1>Control room<span>.</span></h1></div><button class="primary" id="new">+ New game</button></div>
- <nav class="tabs">${['Games','Calendar','Media','Question bank'].map(t=>`<button class="${tab===t?'on':''}">${t}</button>`).join('')}</nav>
+ <section><div class="banner row"><div><small>STUDIO / ${lib.today} / ${e(lib.zone)}</small><h1>The drop desk<span>.</span></h1><p>${lib.games.filter(x=>status(x)==="live").length} live &nbsp; / &nbsp; ${lib.games.filter(x=>status(x)==="scheduled").length} scheduled &nbsp; / &nbsp; ${lib.games.filter(x=>status(x)==="draft").length} drafts</p><img src="/king.png" alt=""></div><button class="primary" id="new">+ New game</button></div>
+ <nav class="tabs">${['Games','Calendar','Media','Question bank','Analytics'].map(t=>`<button class="${tab===t?'on':''}">${t}</button>`).join('')}</nav>
  <div id="content"></div></section>`
  action('#new',()=>create())
  action('#logout',async()=>{await request('logout');login()})
@@ -60,7 +61,7 @@ async function dashboard(){
  if(tab==='Games'){
   out.innerHTML=lib.games.length?lib.games.map((x,j)=>`<article class="game">
   <div class="thumb ${x.theme}">${x.cover?'<img src="'+src(x.cover)+'">':i('play')}</div>
-  <div class="wide"><b>${e(x.title)||'Untitled'}</b><small>${x.date||'Open play'} · ${x.cards.length} clues</small></div>
+  <div class="wide"><b>${e(x.title)||'Untitled'}</b><small>${x.date?x.date+' · '+(x.time||'00:00'):'Open play'} · ${x.cards.length} clues</small></div>
   <mark class="${status(x)}">${status(x)}</mark>
   <small>${x.stats.finishes} / ${x.stats.starts} finished<br>${x.stats.avg==null?'—':(x.stats.avg/1000).toFixed(1)+'s'} avg.</small>
   <button data-edit="${j}">${x.state==='draft'?'Edit':'Duplicate'}</button>
@@ -72,9 +73,9 @@ async function dashboard(){
  }
  if(tab==='Calendar'){
   const dt=new Date(month+'-01T00:00Z'),start=dt.getUTCDay(),days=new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,0)).getUTCDate()
-  out.innerHTML='<div class="row"><button id="last">←</button><h2>'+month+'</h2><button id="next">→</button></div><p>Choose a day to draft a daily game. Releases at midnight in '+e(lib.zone)+'.</p><div class="calendar">'+Array.from('SMTWTFS',x=>'<b>'+x+'</b>').join('')+'<div></div>'.repeat(start)+Array.from({length:days},(_,i)=>{
+  out.innerHTML='<div class="row"><button id="last">←</button><h2>'+month+'</h2><button id="next">→</button></div><p>Choose a day to draft a daily game. Set the release time in '+e(lib.zone)+'.</p><div class="calendar">'+Array.from('SMTWTFS',x=>'<b>'+x+'</b>').join('')+'<div></div>'.repeat(start)+Array.from({length:days},(_,i)=>{
    const date=month+'-'+String(i+1).padStart(2,'0'),game=lib.games.find(y=>y.date===date&&y.state==='released')||lib.games.find(y=>y.date===date&&y.state==='draft')
-   return '<button data-day="'+date+'" class="'+(date===lib.today?'today':'')+'">'+(i+1)+'<small>'+(game?e(game.title)+' · '+status(game):'+')+'</small></button>'
+   return '<button data-day="'+date+'" class="'+(date===lib.today?'today':'')+'">'+(i+1)+'<small>'+(game?e(game.title)+' · '+(game.time||'00:00')+' · '+status(game):'+')+'</small></button>'
   }).join('')+'</div>'
   for(const [id,d] of [['#last',-1],['#next',1]])action(id,()=>{dt.setUTCMonth(dt.getUTCMonth()+d);month=dt.toISOString().slice(0,7);dashboard()})
   document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
@@ -82,11 +83,18 @@ async function dashboard(){
    if(x)openGame(x);else create(date)
   })
  }
+ if(tab==='Analytics'){
+  const games=lib.games.filter(x=>x.state!=='draft')
+  if(!games.length){out.innerHTML='<article>Publish your first game to see results here.</article>';return}
+  out.innerHTML='<label>Edition<select id="edition">'+games.map((x,j)=>'<option value="'+j+'">'+e(x.title)+' · '+(x.date||'Open play')+'</option>').join('')+'</select></label><div id="insights"></div>'
+  const load=()=>{const el=document.createElement('div');$('#insights').replaceChildren(el);return report(el,games[$('#edition').value],request,e)}
+  $('#edition').onchange=load;await load()
+ }
  if(tab==='Media')picker(out,'browse')
  if(tab==='Question bank')bank(out)
 }
 function openGame(x){
- g=structuredClone(x)
+ g=structuredClone(x);delete g.stats;g.time??='00:00';g.accent??=''
  if(x.state!=='draft'){delete g.id;g.date='';g.title=g.title.slice(0,50)+' copy';dirty=true}
  n=0;edit()
 }
@@ -122,7 +130,7 @@ function picker(el,mode){
 function pick(f,mode){
  if(mode==='browse'){window.open(src(f.id),'_blank','noopener');return}
  if(mode==='cover')g.cover=f.id
- else Object.assign(g.cards[n],{type:f.mime.split('/')[0],asset:f.id,start:0,clip:0,silent:false})
+ else Object.assign(g.cards[n],{type:f.mime.split('/')[0],asset:f.id,start:0,clip:0,silent:false,volume:100,loop:false,freeze:true,effect:'plain',emoji:false})
  dirty=true;modal.close();edit()
 }
 function library(mode){
@@ -135,31 +143,40 @@ function library(mode){
 const label=(name,key,type='text',max=120)=>`<label>${name}<input id="${key}" type="${type}" maxlength="${max}"></label>`
 const options=(key,values)=>'<select id="'+key+'">'+values.map(x=>'<option>'+x+'</option>').join('')+'</select>'
 function edit(){
+ stopTest()
+ for(const c of g.cards){c.difficulty??='medium';c.volume??=100;c.loop??=!c.start&&!c.clip;c.freeze??=true}
+
  const q=g.cards[n],av=['video','audio'].includes(q.type)
- main.innerHTML=top('<button id="exit">Close</button><button id="save">Save draft</button><button id="preview">Playtest ↗</button><button class="primary" id="publish">Publish</button>')+`
- <section class="editor"><div class="row"><h2>Game editor</h2><small id="saved"></small></div>
+ main.innerHTML=top('<button id="exit">Close</button><button id="save">Save draft</button><button id="preview">Rehearse</button><button class="primary" id="publish">Publish</button>')+`
+ <section class="editor"><div class="row"><h2>Drop editor</h2><small id="saved"></small></div>
  <div class="settings">${label('Game title','title','text',58)}${label('Short hook','teaser','text',140)}
  <label>Accent${options('theme',['violet','pink','ice','lime'])}</label>
- ${label('Daily date · blank for open play','date','date')}
+ <label>Custom color<input id="accent" type="color" value="${g.accent||'#ceff49'}"></label>
+ ${label('Daily date','date','date')}${label('Release time','time','time')}
  <button id="cover">${g.cover?'<img src="'+src(g.cover)+'"> Change cover':'+ Cover image'}</button></div>
- <small>Daily editions run midnight to midnight · ${e(lib.zone)}. Open games stay available until archived.</small>
+ <small>${e(lib.zone)} · Daily games end at midnight. Leave the date blank for open play. Choosing a preset clears custom color.</small>
+ <div class="pacing"><strong id="pace"></strong><div id="track"></div><small>Estimated pace · easy / medium / hard</small><details id="checks"></details></div>
  <div class="workspace">
  <article class="sequence"><div class="row"><b>Clues · ${g.cards.length}</b><button id="add">+ Add</button></div>
- <div class="rail">${g.cards.map((c,k)=>`<button data-index="${k}" class="${k===n?'on':''}">${k+1}. ${e(c.answers[0])||c.type}<small>${c.seconds}s</small></button>`).join('')}</div>
+ <div class="rail">${g.cards.map((c,k)=>`<button draggable="true" data-index="${k}" class="${k===n?'on':''}">${k+1}. ${e(c.answers[0])||c.type}<small>${c.seconds}s</small></button>`).join('')}</div>
  <button id="reuse">+ From bank</button></article>
  <article class="fields"><div class="row"><b>Clue ${n+1}</b><nav><button id="up" aria-label="Move earlier">↑</button><button id="down" aria-label="Move later">↓</button><button id="remove">Delete</button></nav></div>
- <button class="upload" id="choose">${q.asset?'Replace media':'+ Picture, video or sound'}</button>${q.asset?'<button id="clear">Use text only</button>':''}
- ${label('On-screen prompt or text clue','prompt','text',150)}
+ <div class="modes"><button id="words" class="${!q.asset&&!q.emoji?'on':''}">Text</button><button id="emoji" class="${q.emoji?'on':''}">Emoji</button><button class="upload" id="choose">${q.asset?'Replace media':'+ Picture, video or sound'}</button></div>
+ ${q.emoji?'<div class="emojiSet">'+Array.from('🎤🎬🔥👑💔🚀💅🐻🎧🤯🍿⚡🌍🏆🎯').map(t=>'<button>'+t+'</button>').join('')+'</div>':''}
+ ${label(q.emoji?'Emoji puzzle':q.asset?'Overlay prompt (optional)':'On-screen prompt','prompt','text',150)}
  ${label('Answer first, then aliases separated by commas','answers','text',1600)}
- <div class="row"><label>Seconds${options('seconds',[3,5,8,10,12])}</label>
- ${av?label('Start (s)','start','number')+label('Clip (s)','clip','number'):q.type==='image'?'<label>Reveal'+options('effect',['plain','zoom','blur','shadow'])+'</label>':''}
+ <details class="test"><summary>Test voice &amp; alternate pronunciations</summary><p>Try an English answer. Your browser may send audio to its speech provider.</p><div class="row"><input aria-label="Test transcript" id="tryWords" placeholder="Or type a transcript"><button id="tryMic">Test mic</button></div><small id="transcript" role="status"></small></details>
+ <div class="row"><label>Difficulty${options('difficulty',['easy','medium','hard'])}</label><label>Seconds${options('seconds',[3,5,8,10,12])}</label>
+ ${av?label('Start (s)','start','number')+label('Clip (s)','clip','number'):q.type==='image'?'<label>Reveal'+options('effect',['plain','zoom','blur','shadow','pixel'])+'</label>':''}
  ${q.type==='video'?'<label>Mute clip<input type="checkbox" id="silent"></label>':''}</div>
+ ${av?'<div class="row"><label>Volume<input type="range" id="volume" min="0" max="100"></label><label>Repeat<input id="loop" type="checkbox"></label>'+(q.type==='video'?'<label>Hold last frame<input id="freeze" type="checkbox"></label>':'')+'</div>':''}
  ${label('Answer sheet punchline (optional)','after','text',100)}
- <small>${av?'Set Clip to 0 for the full timer or cut the clip short and leave time to guess.':'For photos, try a slow reveal.'} Use media you have permission to share.</small></article>
+ <small>${av?'Set Clip to 0 for full playback. For a freeze, set a clip length and turn off Repeat.':'For photos, try a slow reveal.'} Use media you have permission to share.</small></article>
  <article class="viewer ${g.theme}"><div class="row"><b id="vtitle"></b><button id="refresh">↻</button></div><div id="object"></div><b id="solution"></b><small id="warning"></small></article></div></section>`
  function statusLine(){ $('#saved').textContent=dirty?'Unsaved changes':g.id?'Saved':'New draft' }
  statusLine()
  function update(){
+  balance(g)
   $('#vtitle').textContent=g.title||'Player view'
   $('#solution').textContent=(q.answers[0]||'?')+' · '+q.seconds+'s'
   const box=$('#object');box.className=''
@@ -170,17 +187,21 @@ function edit(){
    if(m.play){m.controls=true;m.onloadedmetadata=()=>{if(q.start>=m.duration)$('#warning').textContent='Start is past the end of this clip.'}}
   }
   box.style.setProperty('--speed',q.seconds*.87+'s');void box.offsetWidth;box.className=q.effect
-  $('.viewer').className='viewer '+g.theme
+  if($('#freeze'))$('#freeze').disabled=q.loop||!q.clip
+  $('.viewer').className='viewer '+g.theme;$('.viewer').style.backgroundColor=g.accent||''
  }
  update();action('#refresh',update)
- for(const id of ['title','teaser','theme','date','prompt','answers','seconds','start','clip','silent','after','effect']){
+ for(const id of ['title','teaser','theme','date','prompt','answers','seconds','start','clip','silent','after','effect','difficulty','volume','loop','freeze','time','accent']){
   const input=$('#'+id);if(!input)continue
-  const obj=['title','teaser','theme','date'].includes(id)?g:q
+  const obj=['title','teaser','theme','date','time','accent'].includes(id)?g:q
   if(id==='clip'||id==='start'){input.step=0.1;input.min=0}
-  if(id==='silent')input.checked=q.silent
+  if(input.type==='checkbox')input.checked=q[id]
+  else if(id==='accent')input.value=g.accent||'#ceff49'
   else input.value=id==='answers'?q.answers.join(', '):obj[id]??''
   input.oninput=()=>{
-   obj[id]=id==='answers'?input.value.split(',').map(v=>v.trim()).filter(Boolean):id==='silent'?input.checked:['seconds','start','clip'].includes(id)?Number(input.value):input.value
+   obj[id]=id==='answers'?input.value.split(',').map(v=>v.trim()).filter(Boolean):input.type==='checkbox'?input.checked:['seconds','start','clip','volume'].includes(id)?Number(input.value):input.value
+   if(id==='theme'){g.accent='';$('#accent').value='#ceff49'}
+   if(id==='seconds')$('[data-index="'+n+'"] small').textContent=q.seconds+'s'
    dirty=true;statusLine();update()
    if(id==='answers')$('[data-index="'+n+'"]').firstChild.textContent=(n+1)+'. '+(q.answers[0]||q.type)
   }
@@ -188,7 +209,19 @@ function edit(){
  document.querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>{n=Number(b.dataset.index);edit()})
  const change=fn=>()=>{fn();dirty=true;edit()}
  action('#cover',()=>library('cover'));action('#choose',()=>library('asset'))
- action('#clear',change(()=>Object.assign(q,{asset:'',type:'text',effect:'plain',start:0,clip:0,silent:false})))
+ for(const kind of ['words','emoji'])action('#'+kind,change(()=>Object.assign(q,{asset:'',type:'text',effect:'plain',start:0,clip:0,silent:false,emoji:kind==='emoji'})))
+ for(const b of document.querySelectorAll('.emojiSet button'))b.onclick=()=>{const input=$('#prompt');input.value+=b.textContent;input.oninput()}
+ voice(q)
+ let from
+ for(const b of document.querySelectorAll('[data-index]')){
+  b.ondragstart=ev=>{from=Number(b.dataset.index);ev.dataTransfer.setData('text/plain',String(from))}
+  b.ondragover=ev=>{ev.preventDefault();b.classList.add('dragover')}
+  b.ondragleave=b.ondragend=()=>b.classList.remove('dragover')
+  b.ondrop=ev=>{
+   ev.preventDefault();if(from==null)return
+   n=Number(b.dataset.index);g.cards.splice(n,0,...g.cards.splice(from,1));dirty=true;edit()
+  }
+ }
  action('#remove',()=>{if(confirm('Remove this clue?')){g.cards.splice(n,1);if(!g.cards.length)g.cards.push(blank());n=Math.max(0,n-1);dirty=true;edit()}})
  for(const [id,delta] of [['#up',-1],['#down',1]])action(id,change(()=>{if(g.cards[n+delta]){g.cards.splice(n,1);n+=delta;g.cards.splice(n,0,q)}}))
  action('#add',change(()=>{if(g.cards.length<24)n=g.cards.push(blank())-1;else note('24 clues maximum')}))
@@ -197,17 +230,30 @@ function edit(){
  async function save(publish=false){
   if(working)throw Error('Saving in progress')
   working=true;main.inert=true
-  try{g=await request(publish?'publish':'save',g);dirty=false;statusLine()}
+  try{
+   stopTest()
+   const saved=await request(publish?'publish':'save',g)
+   Object.assign(g,{id:saved.id,state:saved.state,updated:saved.updated})
+   dirty=false;statusLine()
+  }
   finally{main.inert=false;working=false}
  }
  action('#save',async()=>{await save();note('Draft saved')})
  action('#preview',async()=>{
   if(g.cards.some(c=>!c.answers.length||(!c.prompt&&!c.asset)))return note('Complete every clue and answer first')
-  const win=window.open('about:blank','_blank')
-  try{await save();const url='/?preview='+g.id;if(win)win.location.href=url;else location.href=url}catch(err){win?.close();throw err}
+  await save()
+  $('#object video,#object audio')?.pause()
+  modal.className='phone'
+  modal.innerHTML='<button id="endTest">Close rehearsal ×</button><iframe title="Private mobile rehearsal" allow="camera; microphone; autoplay" src="/?preview='+g.id+'"></iframe>'
+  modal.onclose=()=>{modal.innerHTML='';modal.className='';modal.onclose=null}
+  action('#endTest',()=>modal.close());modal.showModal()
  })
  action('#publish',async()=>{
-  if(!confirm('Publish “'+g.title+'” with '+g.cards.length+' clues '+(g.date?'on '+g.date+' in '+lib.zone:'now for open play')+'? The order and answers will be locked.'))return
+  if(g.accent){
+   const [r,green,b]=g.accent.slice(1).match(/../g).map(x=>parseInt(x,16))
+   if(r*.299+green*.587+b*.114<135)return note('Choose a brighter accent for readability on dark screens.')
+  }
+  if(!confirm('Publish “'+g.title+'” with '+g.cards.length+' clues '+(g.date?'on '+g.date+' at '+g.time+' in '+lib.zone:'now for open play')+'? The order and answers will be locked.'))return
   await save(true);await dashboard();note('Published')
  })
 }

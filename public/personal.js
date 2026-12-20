@@ -1,3 +1,4 @@
+import {evaluate} from './clock.js'
 import {bear,colors,i} from './art.js'
 import {prefs} from './beat.js'
 import {race,release,stopVoice,camera,calibrate} from './run.js'
@@ -45,7 +46,7 @@ export function layout(content){
   popup(`<h2>Your bear</h2><label>Display name<input id="profileName" maxlength="18" value="${esc(localStorage.player||'')}"></label><button class="btn" id="save">Save name</button><p>This browser remembers your scores. Opening a link in another browser starts a different guest.</p>`)
   $('#save').onclick=()=>{localStorage.player=$('#profileName').value.trim();if($('#handle'))$('#handle').value=localStorage.player;dialog.close()}
  }
- $('#privacy').onclick=()=>popup('<h2>Privacy</h2><p>Your score is private until you enable your personal link. Anyone with it can see your shared photo, score and nickname. Use a nickname. A browser cookie identifies your runs.</p><p>Voice recognition may send audio to your browser provider. Our server saves scores and accepted answers. Replay sharing is optional. People with your link can watch it after completing this edition. Replays expire after seven days. Shared portraits remain until you remove them. Remove yours from your result page.</p><p>Your saved scorecard includes your shared portrait if enabled. Other people may still capture their screens.</p>')
+ $('#privacy').onclick=()=>popup('<h2>Privacy</h2><p>Your score is private until you enable your personal link. Anyone with it can see your shared photo, score and nickname. Use a nickname. A browser cookie identifies your runs. We count invitation opens and replay starts by guest and edition for Studio analytics.</p><p>Voice recognition may send audio to your browser provider. Our server saves scores and accepted answers. Replay sharing is optional. People with your link can watch it after completing this edition. Replays expire after seven days. Shared portraits remain until you remove them. Remove yours from your result page.</p><p>Your saved scorecard includes your shared portrait if enabled. Other people may still capture their screens.</p>')
  scrollTo(0,0)
 }
 const previewId=new URLSearchParams(location.search).get('preview')
@@ -60,10 +61,11 @@ async function home(){
   const resp=await fetch('/studio/preview',{method:'POST',headers:{'Content-Type':'application/json','X-Studio':'1'},body:JSON.stringify({id:previewId})})
   previewGame=await resp.json()
   if(!resp.ok)throw Error(previewGame.error)
-  selected={count:previewGame.cards.length,types:previewGame.cards.map(q=>q.type),cover:previewGame.cover}
+  selected={accent:previewGame.accent,count:previewGame.cards.length,types:previewGame.cards.map(q=>q.type),cover:previewGame.cover}
   return setup({...selected,title:previewGame.title||'Studio preview',theme:previewGame.theme})
  }
  const {games,recent,upcoming}=await api('feed'),lead=games[0]
+ if(lead){selected=lead;theme()}
  layout(`<section class="billboard ${lead?.theme||'violet'}">
  <div class="words">
  <div class="eyebrow"><em></em> ${lead?lead.date?'TODAY’S DROP':'OPEN CHALLENGE':'BETWEEN DROPS'}</div>
@@ -85,7 +87,10 @@ async function home(){
 function face(user){
  return user?.photo?'<img alt="" src="'+user.photo+'">':avatar(user,2)
 }
-const theme=()=>document.body.dataset.theme=selected.theme
+function theme(){
+ document.body.dataset.theme=selected.theme
+ document.body.style.setProperty('--accent',selected.accent||'')
+}
 const metric=user=>user.correct+'/'+selected.count+' · '+sec(user.score)
 function invite(info){
  selected=info.game;me=info.me
@@ -141,7 +146,12 @@ function setup(g){
    if(!play)return
    local=play
    if(previewId){
-    layout(`<article class="sheet"><h2>Playtest complete</h2><p>${play.events.filter(x=>x.action==='answer').length}/${g.count} correct</p><button id="again" class="btn">Again</button><a href="/admin">Back to Studio</a></article>`)
+    const test=evaluate(previewGame.cards,play.events)
+    me={name,mode:play.mode,correct:test.correct,score:test.score,photo:play.photo,id:'preview'}
+    layout(`<article class="recap"><span class="edition">Studio preview</span><h2>${esc(selected.title)}</h2>
+     <div class="scoreblock"><div class="meface">${face(me)}</div><div><h1>${sec(me.score)}</h1><b>${me.correct}/${g.count} correct · ${me.mode}</b></div></div>
+     <button id="cardPreview" class="btn">Preview scorecard</button><button id="again" class="line">Play again</button><small>Private rehearsal · no link or score saved</small></article>`)
+    $('#cardPreview').onclick=()=>poster(true)
     $('#again').onclick=()=>location.reload()
     return
    }
@@ -230,7 +240,7 @@ function share(){
   }catch(err){results();btn.disabled=false;btn.textContent='Try again';$('#error').textContent=err.message}
  }
 }
-async function poster(){
+async function poster(preview=false){
  const c=document.createElement('canvas');c.width=1080;c.height=1920
  const g=c.getContext('2d')
  const bg=g.createLinearGradient(0,0,850,1920);bg.addColorStop(0,'#521aff');bg.addColorStop(1,'#fa18cc')
@@ -243,6 +253,7 @@ async function poster(){
  write(me.name,1165,94,'white');write(sec(me.score),1425,252,accent)
  write(me.correct+'/'+selected.count+' correct · '+me.mode,1530,59,'white')
  write(selected.title,1685,76,'white');write('BEAT MY TIME ↗',1810,65,accent)
+ if(preview===true)return popup('<img alt="Scorecard preview" style="width:100%" src="'+c.toDataURL()+'">')
  const a=document.createElement('a');a.href=c.toDataURL();a.download='beargo-'+me.id+'.png';a.click()
 }
 function failure(err){layout('<article class="sheet"><h2>Hold up.</h2><p>'+esc(err.message)+'</p><a class="btn" href="/">Go home</a></article>')}
