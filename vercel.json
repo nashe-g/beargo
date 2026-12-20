@@ -31,6 +31,10 @@
   ],
   "rewrites": [
     {
+      "source": "/card/:image",
+      "destination": "/api/index?card=:image"
+    },
+    {
       "source": "/p/:id",
       "destination": "/api/index?share=:id"
     },

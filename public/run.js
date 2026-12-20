@@ -97,9 +97,9 @@ export async function race({root,photoVideo,prepare,target,esc,face}){
  root.innerHTML=`<section class="race"><div class="trackhead">
  ${target?'<div class="rival">'+face(target)+'<b>'+esc(target.name)+'</b><span>'+target.correct+'/'+cards.length+'</span><strong>'+(target.score/1000).toFixed(1)+'s</strong></div>':'<b class="solo">beargo.</b>'}
  <span id="number"></span></div>
- <div class="railtime"><div></div>${target?'<i style="left:'+target.score/300+'%"></i>':''}</div>
+ <div class="railtime"><div></div>${target?'<i style="left:'+target.score*100/MAX+'%"></i>':''}</div>
  <div class="visual"><div id="object"></div><div id="pulse"></div><div class="limit"></div></div>
- <div class="meters"><div class="self"></div><div class="clock"><strong>0.0</strong><small> / 30s</small></div><button id="pass">Pass ${i('skip')}</button></div>
+ <div class="meters"><div class="self"></div><div class="clock"><strong>0.0</strong><small> / 70s</small></div><button id="pass">Pass ${i('skip')}</button></div>
  <div id="input"><span id="wave"></span><span id="heard">Listening</span></div>
  <div id="count"></div></section>`
  $('.self').append(photoVideo);photoVideo.play().catch(()=>{})
@@ -107,13 +107,13 @@ export async function race({root,photoVideo,prepare,target,esc,face}){
   $('#count').textContent=word;hit('tick');await wait(470)
  }
  $('#count').remove()
- let elapsed=0,live=0,duck=false,film,mode='voice'
+ let elapsed=0,live=0,duck=false,currentMedia,film,mode='voice'
  const events=[],diagnostics=[]
  const display=t=>{
   live=Math.min(t,MAX)
   $('.clock strong').textContent=(live/1000).toFixed(1)
-  $('.railtime div').style.width=live/300+'%'
-  root.classList.toggle('urgent',live>=25000)
+  $('.railtime div').style.width=live*100/MAX+'%'
+  root.classList.toggle('urgent',live>=MAX-5000)
   root.classList.toggle('past',!!target&&live>=target.score)
  }
  let paused=0,first=0
@@ -124,15 +124,16 @@ export async function race({root,photoVideo,prepare,target,esc,face}){
   const pauseStart=now()
   film?.pause()
   const m=await show(q)
+  currentMedia=m
   if(!j){
    film=record();first=now()
-   backing(()=>({time:live,duck,target:target?.score}))
+   backing(()=>({time:live,duck:duck&&currentMedia?.paused===false,target:target?.score}))
   }else{paused+=now()-pauseStart;film?.resume()}
   let start=now()
-  const at=Math.round(start-first-paused),cap=Math.min(MAX-elapsed,q.seconds*1000)
+  const at=Math.round(start-first-paused),cap=Math.min(MAX-elapsed,10000)
   const heard=$('#heard'),pass=$('#pass'),controller=new AbortController()
   let done=false,frame,expired=false,hold=0
-  const queue=[]
+  const queue=[],misses=[]
   heard.textContent='Listening'
   const ev=await new Promise(resolve=>{
    function settle(action,word='',end=now()){
@@ -142,7 +143,7 @@ export async function race({root,photoVideo,prepare,target,esc,face}){
     if(used>=cap||document.hidden){action='timeout';word=''}
     controller.abort();cancelAnimationFrame(frame);voice.listen(null);pass.onclick=null
     m?.pause?.()
-    resolve({action,word,used:Math.min(cap,used),at})
+    resolve({action,word,misses,used:Math.min(cap,used),at})
    }
    function drain(){
     if(done||hold)return
@@ -173,7 +174,15 @@ export async function race({root,photoVideo,prepare,target,esc,face}){
      const result=judge(q,item.text)
      if(!run.id)diagnostics.push({clue:j+1,expected:q.answers[0],heard:item.text,method:result.method,ms:item.ms})
      if(result.action!=='miss')return settle(result.action,result.word,item.end)
-     heard.textContent=result.method==='Unclear'?'Listening':'Try again'
+     if(result.method==='Unclear'){heard.textContent='Listening';continue}
+     misses.push(Math.max(0,Math.round(item.end-start)))
+     heard.textContent='Incorrect · Try again'
+     hit('miss')
+     const badge=$('#pulse')
+     badge.className='wrong';badge.textContent='✕ Incorrect'
+     badge.getAnimations().forEach(a=>a.cancel())
+     badge.animate([{opacity:1,transform:'translateX(-6px)'},{opacity:1,transform:'translateX(4px)',offset:.1},{opacity:1,transform:'translateX(0)',offset:.72},{opacity:0}],{duration:810})
+     $('.visual').animate([{boxShadow:'inset 0 0 0 5px #ff546d'},{boxShadow:'inset 0 0 0 0 transparent'}],{duration:600})
     }
     if(expired&&!queue.length)settle('timeout')
    }
@@ -221,7 +230,9 @@ export async function race({root,photoVideo,prepare,target,esc,face}){
   pulse.textContent=row.ok?'✓':row.pass?'+2s':'TIME'
   pulse.className=row.ok?'right':'wrong'
   pulse.getAnimations?.().forEach(anim=>anim.cancel())
-  pulse.animate([{opacity:1,transform:'scale(.8)'},{opacity:0,transform:'scale(1.18)'}],{duration:330})
+  pulse.animate([{opacity:1,transform:'scale(.8)'},{opacity:0,transform:'scale(1.18)'}],{duration:430})
+  // Keep feedback visible in both the live view and the recorded timeline.
+  await wait(j===cards.length-1||elapsed>=MAX ? 410 : 300)
  }
  stopBeat()
  hit(elapsed>=MAX?'end':'finish')

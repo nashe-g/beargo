@@ -59,11 +59,11 @@ export async function studio({db,store}){
   }
   if(g.cover)must(await db.one("select * from assets where id=? and mime like 'image/%'",g.cover),'Choose an image for the cover')
   must(Array.isArray(b.cards)&&b.cards.length<=24,'Use up to 24 clues')
-  if(final)must(b.cards.length,'Add a clue')
+  if(final)must(b.cards.length===7,'Publish exactly seven clues. Save a draft to finish later.')
   g.cards=[]
   for(const [k,v] of b.cards.entries()){
    must(Array.isArray(v.answers)&&v.answers.length<=30&&v.answers.every(a=>String(a).length<=80),'Use up to 30 answers of 80 characters each.')
-   const q={asset:text(v.asset),prompt:text(v.prompt,150),answers:[...new Set(v.answers.map(a=>text(a,80)).filter(Boolean))].slice(0,30),seconds:Number(v.seconds),effect:text(v.effect),clip:Number(v.clip)||0,start:Number(v.start)||0,silent:!!v.silent,after:text(v.after,100)}
+   const q={asset:text(v.asset),prompt:text(v.prompt,150),answers:[...new Set(v.answers.map(a=>text(a,80)).filter(Boolean))].slice(0,30),seconds:10,effect:text(v.effect),clip:Number(v.clip)||0,start:Number(v.start)||0,silent:!!v.silent,after:text(v.after,100)}
    q.volume=Number(v.volume??100)
    must(Number.isFinite(q.volume)&&q.volume>=0&&q.volume<=100,'Volume must be between 0 and 100')
    q.loop=v.loop==null?!q.start&&!q.clip:!!v.loop
@@ -73,7 +73,7 @@ export async function studio({db,store}){
    must(!q.asset||asset,'File missing')
    must(q.answers.every(a=>!['pass','skip'].includes(a.toLowerCase())),'Pass and skip are reserved voice commands.')
    q.type=asset?asset.mime.split('/')[0]:'text'
-   must([5,8,10,12].includes(q.seconds)&&['plain','zoom','blur','shadow','pixel'].includes(q.effect)&&q.start>=0&&q.start<86400&&q.clip>=0&&q.clip<=q.seconds,'Check timing or reveal. Clip length cannot exceed the clue timer.')
+   must(['plain','zoom','blur','shadow','pixel'].includes(q.effect)&&q.start>=0&&q.start<86400&&q.clip>=0&&q.clip<=q.seconds,'Check timing or reveal. Clip length cannot exceed the clue timer.')
    if(final)must((q.asset||q.prompt)&&q.answers.length,'Check clue '+(k+1)+': add media or text and an answer')
    g.cards.push(q)
   }

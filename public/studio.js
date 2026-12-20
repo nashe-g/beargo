@@ -4,7 +4,7 @@ import {i} from './art.js'
 const $=s=>document.querySelector(s),main=$('main'),modal=$('dialog')
 const e=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 let lib,g,n=0,dirty=false,tab='Games',timeout,month,working=false
-const blank=()=>({volume:100,loop:false,freeze:true,answers:[],seconds:5,start:0,clip:0,prompt:'',asset:'',effect:'plain',type:'text'})
+const blank=()=>({volume:100,loop:false,freeze:true,answers:[],seconds:10,start:0,clip:0,prompt:'',asset:'',effect:'plain',type:'text'})
 const logo='<a href="/admin" class="brand"><img src="/king.png">beargo<span>studio</span></a>'
 function note(msg){$('aside').textContent=msg;clearTimeout(timeout);timeout=setTimeout(()=>$('aside').textContent='',4000)}
 window.onbeforeunload=ev=>{if(dirty){ev.preventDefault();ev.returnValue=true}}
@@ -144,7 +144,7 @@ const label=(name,key,type='text',max=120)=>`<label>${name}<input id="${key}" ty
 const options=(key,values)=>'<select id="'+key+'">'+values.map(x=>'<option>'+x+'</option>').join('')+'</select>'
 function edit(){
  stopTest()
- for(const c of g.cards){delete c.difficulty;if(c.seconds<5)c.seconds=5;c.volume??=100;c.loop??=!c.start&&!c.clip;c.freeze??=true}
+ for(const c of g.cards){delete c.difficulty;c.seconds=10;c.volume??=100;c.loop??=!c.start&&!c.clip;c.freeze??=true}
 
  const q=g.cards[n],av=['video','audio'].includes(q.type)
  main.innerHTML=top('<button id="exit">Close</button><button id="save">Save draft</button><button id="preview">Rehearse</button><button class="primary" id="publish">Publish</button>')+`
@@ -156,7 +156,7 @@ function edit(){
  <small>${e(lib.zone)} · Daily games end at midnight. Leave the date blank for open play.</small>
  <details id="checks" class="notes" hidden></details>
  <div class="workspace">
- <article class="sequence"><div class="row"><b>Clues · ${g.cards.length}</b><button id="add">+ Add</button></div>
+ <article class="sequence"><div class="row"><b>Clues · ${g.cards.length}/7</b><button id="add">+ Add</button></div>
  <div class="rail">${g.cards.map((c,k)=>`<button draggable="true" data-index="${k}" class="${k===n?'on':''}">${k+1}. ${e(c.answers[0])||c.type}<small>${c.seconds}s</small></button>`).join('')}</div>
  <button id="reuse">+ From bank</button></article>
  <article class="fields"><div class="row"><b>Clue ${n+1}</b><nav><button id="up" aria-label="Move earlier">↑</button><button id="down" aria-label="Move later">↓</button><button id="remove">Delete</button></nav></div>
@@ -165,7 +165,7 @@ function edit(){
  ${label(q.emoji?'Emoji puzzle':q.asset?'Overlay prompt (optional)':'On-screen prompt','prompt','text',150)}
  ${label('Answer first, then aliases separated by commas','answers','text',1600)}
  <details class="test"><summary>Test voice &amp; alternate pronunciations</summary><p>Test one English answer with DeepInfra Whisper Large V3. Your short recording goes to DeepInfra. Rehearse to test the full game with its vocabulary.</p><div class="row"><input aria-label="Test transcript" id="tryWords" placeholder="Or type a transcript"><button id="tryMic">Test mic</button></div><small id="transcript" role="status"></small></details>
- <div class="row"><label>Seconds${options('seconds',[5,8,10,12])}</label>
+ <div class="row"><label>10s per clue · 70s max</label>
  ${av?label('Start (s)','start','number')+label('Clip (s)','clip','number'):q.type==='image'?'<label>Reveal'+options('effect',['plain','zoom','blur','shadow','pixel'])+'</label>':''}
  ${q.type==='video'?'<label>Mute clip<input type="checkbox" id="silent"></label>':''}</div>
  ${av?'<div class="row"><label>Volume<input type="range" id="volume" min="0" max="100"></label><label>Repeat<input id="loop" type="checkbox"></label>'+(q.type==='video'?'<label>Hold last frame<input id="freeze" type="checkbox"></label>':'')+'</div>':''}
@@ -221,8 +221,8 @@ function edit(){
  }
  action('#remove',()=>{if(confirm('Remove this clue?')){g.cards.splice(n,1);if(!g.cards.length)g.cards.push(blank());n=Math.max(0,n-1);dirty=true;edit()}})
  for(const [id,delta] of [['#up',-1],['#down',1]])action(id,change(()=>{if(g.cards[n+delta]){g.cards.splice(n,1);n+=delta;g.cards.splice(n,0,q)}}))
- action('#add',change(()=>{if(g.cards.length<24)n=g.cards.push(blank())-1;else note('24 clues maximum')}))
- action('#reuse',()=>g.cards.length<24?library('bank'):note('24 clues maximum'))
+ action('#add',change(()=>{if(g.cards.length<7)n=g.cards.push(blank())-1;else note('7 clues maximum')}))
+ action('#reuse',()=>g.cards.length<7?library('bank'):note('7 clues maximum'))
  action('#exit',()=>{if(!dirty||confirm('Discard unsaved changes?'))dashboard()})
  async function save(publish=false){
   if(working)throw Error('Saving in progress')
@@ -246,6 +246,7 @@ function edit(){
   action('#endTest',()=>modal.close());modal.showModal()
  })
  action('#publish',async()=>{
+  if(g.cards.length!==7)return note('Add exactly seven clues to publish. You can save or rehearse a shorter draft.')
   if(!confirm('Publish “'+g.title+'” with '+g.cards.length+' clues '+(g.date?'on '+g.date+' at '+g.time+' in '+lib.zone:'now for open play')+'? The order and answers will be locked.'))return
   await save(true);await dashboard();note('Published')
  })

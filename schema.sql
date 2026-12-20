@@ -112,3 +112,4 @@ CREATE TABLE IF NOT EXISTS voice_limits (
  expires BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS voice_expiry ON voice_limits(expires);
+CREATE TABLE IF NOT EXISTS score_images(performance TEXT PRIMARY KEY, image TEXT NOT NULL);

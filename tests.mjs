@@ -36,6 +36,7 @@ test('empty install through publication, uploads, private preview and crown race
    cards.push({...cards[1],effect:'plain',asset:fileInfo.id})
   }
  }
+ while(cards.length<7)cards.push({...cards[0]})
  const draft=await admin('save',{title:'QA only',date:today,cards})
  assert.equal((await get('/asset/'+pic.id)).status,404)
  assert.equal((await admin('preview',draft)).cards.length,cards.length)
@@ -52,7 +53,7 @@ test('empty install through publication, uploads, private preview and crown race
  }
  const {id}=await a('create',{kind:live.id})
  const qs=(await a('start',{id,name:'A'})).questions
- if(process.env.FIXTURES)assert.deepEqual(qs.map(q=>q.type),['text','image','audio','video'])
+ if(process.env.FIXTURES)assert.deepEqual(qs.map(q=>q.type),['text','image','audio','video','text','text','text'])
  const finish=(p,time)=>p('finish',{id,rows:qs.map(q=>({word:q.answers.at(-1),time,seal:700,end:time}))})
  assert.equal((await finish(a,2000)).score,qs.length*2000)
  const f=t=>({t,src:'data:image/jpeg;base64,AAAA'})
@@ -108,9 +109,9 @@ test('personal links, attempts, score integrity and replay gate',async t=>{
  const admin=player(true),a=player(),b=player(),c=player()
  await admin('login',{key})
  const {today}=await admin('list')
- const cards=Array.from({length:3},()=>({prompt:'Test',answers:['yes','correct'],seconds:5,effect:'plain'}))
+ const cards=Array.from({length:7},()=>({prompt:'Test',answers:['yes','correct'],seconds:5,effect:'plain'}))
  const pic=await admin('upload',readFileSync('public/king.png'),'image/png')
- const scheduled={title:'Later',date:today,time:'23:59',cards:[{...cards[0],asset:pic.id,effect:'pixel'}]}
+ const scheduled={title:'Later',date:today,time:'23:59',cards:[{...cards[0],asset:pic.id,effect:'pixel'},...cards.slice(1)]}
  await assert.rejects(admin('publish',{...scheduled,time:'25:30'}))
  const draft=await admin('save',scheduled)
  assert.equal(draft.cards[0].effect,'pixel')
@@ -124,25 +125,30 @@ test('personal links, attempts, score integrity and replay gate',async t=>{
   assert.equal((await get('/asset/'+pic.id)).status,404)
  }
  await admin('archive',{id:later.id})
+ await assert.rejects(admin('publish',{title:'Short',cards:cards.slice(0,6)}))
  const {id:edition}=await admin('publish',{title:'Timed',date:today,cards})
  const mic=await fetch(base+'/api/speech',{method:'POST',headers:{'Content-Type':'audio/wav','X-Voice':'check','X-Voice-Id':edition},body:wav(Array(12).fill(new Int16Array(320)))})
  assert.equal(mic.status,400)
  assert.match((await mic.json()).error,/DEEPINFRA_API_KEY/)
  const init={edition,mode:'voice',name:'Jo'}
- const {id}=await a('run-begin',init)
+ await assert.rejects(a('run-begin',{edition,name:'  '}))
+ const {id,cards:issued}=await a('run-begin',init)
+ assert.ok(issued.every(q=>q.seconds===10))
  await assert.rejects(a('run-begin',init))
  const answer={used:1000,action:'answer',word:'correct'}
- const events=[answer,{used:500,action:'pass'},{...answer,word:'wrong'}]
+ const events=[answer,{used:500,action:'pass'},{...answer,word:'wrong'},...Array(4).fill({action:'timeout'})]
  await assert.rejects(a('run-complete',{id,events:[answer]}))
  await assert.rejects(b('run-complete',{id,events}))
  const result=await a('run-complete',{id,events})
- assert.equal(result.score,8500)
+ assert.equal(result.score,53500)
  assert.equal(result.correct,1)
  assert.deepEqual(await a('run-complete',{id,events:[]}),result)
  await assert.rejects(b('run-invite',{id}))
- await a('run-visibility',{id,shared:true})
- assert.equal((await b('run-invite',{id})).target.score,8500)
- assert.match(await (await get('/api/index?share='+id)).text(),/Jo · 1\/3 in 8.5s/)
+ await a('run-visibility',{id,shared:true,image:'data:image/jpeg;base64,/9j/2Q=='})
+ assert.equal((await get('/card/'+id+'.jpg')).status,200)
+ assert.match(await (await get('/p/'+id)).text(),/og:image/)
+ assert.equal((await b('run-invite',{id})).target.score,53500)
+ assert.match(await (await get('/api/index?share='+id)).text(),/Jo · 1\/7 in 53.5s/)
  await assert.rejects(b('run-view',{id}))
  await assert.rejects(b('run-visibility',{id,shared:false}))
  const second=await b('run-begin',init)
@@ -150,7 +156,7 @@ test('personal links, attempts, score integrity and replay gate',async t=>{
  assert.equal((await b('run-invite',{id})).me.id,second.id)
  assert.equal((await b('run-begin',init)).played,second.id)
  await assert.rejects(b('run-view',{id}))
- assert.equal((await a('run-view',{id})).rows.length,3)
+ assert.equal((await a('run-view',{id})).rows.length,7)
  await assert.rejects(c('run-watch',{id}))
  await assert.rejects(player(true)('insights',{id:edition}))
  const stats=await admin('insights',{id:edition})
@@ -162,13 +168,23 @@ test('personal links, attempts, score integrity and replay gate',async t=>{
  assert.equal(stats.clues[1].passes,2)
  assert.equal(stats.clues[2].hits,0)
  await a('run-visibility',{id,shared:false})
+ assert.equal((await get('/card/'+id+'.jpg')).status,404)
  await assert.rejects(b('run-invite',{id}))
 })
 import {compare,evaluate} from './public/clock.js'
+test('ten-second deadline, retry feedback and pass costs',()=>{
+ const clue={seconds:5,answers:['blue']}
+ const answer={action:'answer',word:'blue',used:9999,misses:[500,10001]}
+ const run=evaluate([clue,clue,clue],[answer,{...answer,used:10000},{action:'pass',used:1700}])
+ assert.equal(run.correct,1)
+ assert.deepEqual(run.rows[0].misses,[500])
+ assert.deepEqual(run.rows.map(r=>r.cost),[9999,10000,3700])
+ assert.equal(run.score,23700)
+})
 test('budget caps and tie resolution',()=>{
  const q={seconds:12,answers:['blue']}
- const x=evaluate([q,q,q,q],[{},{},{action:'pass',used:5900}])
- assert.equal(x.score,30000)
+ const x=evaluate(Array(7).fill(q),Array(7).fill({action:'timeout'}))
+ assert.equal(x.score,70000)
  assert.equal(compare(x,x),0)
  assert.equal(compare({...x,score:100},x),1)
  assert.equal(compare({...x,correct:1},{...x,score:100}),1)

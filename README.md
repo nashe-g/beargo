@@ -1,5 +1,13 @@
 # beargo. / Beat My Time
 
+## Seven-clue release
+
+Keep the existing Vercel, Neon, Blob and DeepInfra configuration. No new variables are needed. The application creates the score_images table on startup. Back up production before upgrading and test with isolated preview storage.
+
+Published editions retain their original clue counts and completed results. New attempts use the new deadlines. To replace a six-clue edition, duplicate it in Studio, add a seventh clue, rehearse and publish the new edition. Check the date slot before publishing. Existing links still refer to the original edition.
+
+Test both a full 70-second timeout run and a fast run. Check the beat during audio and video clues, replay pause and resume, the animated end card and the Again button. The logo and electronic chime are rendered by the in-app player. Test image sharing on actual target devices and confirm that a private link no longer serves its scorecard.
+
 ## For the editing team
 
 This is the live beargo app. Production is already wired:
@@ -47,8 +55,8 @@ The server validates WAV data, active run ownership or Studio sessions and time 
 2. In this folder run `node server.mjs`. Keep that terminal running.
 3. Open http://localhost:3000/admin and paste the key from the newly created plain text file **data/studio.key**. Never put the key in a URL or send it to players. If STUDIO_KEY is set instead, use its value.
 4. Select **New game**. Add a title and short hook. Add a cover photo or keep the crowned bear. Leave the date blank for an always-available game. Choose today or a future date for an exclusive daily edition. Dates use America/Chicago by default.
-5. Upload your first clue, write a text clue, or combine a prompt with an upload. Enter the answer and comma-separated aliases. Add more clues, save the draft, and use **Rehearse**. This opens a phone-sized private preview with the real player. It won't create a score or a link.
-6. **Publish** locks the game. Visit http://localhost:3000 in a fresh tab or reload the home page. Play once, then select **Share my time** and **Get my link**. Test the link in a different browser profile. A tab with the same guest cookie is still you.
+5. Upload your first clue, write a text clue, or combine a prompt with an upload. Enter the answer and comma-separated aliases. Build up to seven clues, save the draft, and use **Rehearse**. This opens a phone-sized private preview with the real player. It won't create a score or a link.
+6. **Publish** locks the game. Visit http://localhost:3000 in a fresh tab or reload the home page. Play once, then select **Share my time**. Test the link in a different browser profile. A tab with the same guest cookie is still you.
 7. For other phones use an HTTPS deployment. A localhost link only works on the device running the server.
 
 The app ships with **zero games**. The first screen says “No drops yet.” The bear is branding. There is no game generator, question fallback, seed pack or practice bot. A static file preview cannot run Studio.
@@ -64,7 +72,7 @@ The app ships with **zero games**. The first screen says “No drops yet.” The
 
 ## Directing the round
 
-Write 1–24 clues in any order. Choose a 5, 8, 10 or 12 second clock per clue. A timeout uses the remaining clue time. Passing adds two seconds to time already used. The round ends at 30 seconds or when the last clue is done. A short clip can stop before that clock runs out. Everyone gets the same ordered edition.
+Publish exactly seven ordered clues. Each has a ten-second deadline. Shorter drafts can be rehearsed. Passing adds two seconds to the time already used. The round ends at 70 seconds including penalties or when the last clue is done. Media clips can end before the clue deadline.
 
 - Photo — try zoom out, gradual focus, or silhouette. Use PNG with transparent surroundings for silhouettes. Opaque photos become rectangles under the silhouette filter. Animated GIFs also work.
 - Video — choose a starting second, a clip length and optional mute. Use “what happens next?” with a short cut, or ask players to name a dance without the soundtrack.
@@ -79,15 +87,15 @@ Write 1–24 clues in any order. Choose a 5, 8, 10 or 12 second clock per clue. 
 
 ## Beat My Time
 
-1. Start from a drop or a personal /p/ link. An invite shows one static setup portrait if shared, plus the category, nickname, mode, accuracy and adjusted time. Link previews include score text. The downloadable vertical scorecard also includes any shared portrait.
-2. Tap **Enable camera & mic** and allow access to both devices. When the waveform appears, say “Ready” to start. If the transcription service responds but misses the command, tap **Start game**. The game will not start without camera and microphone. Say an English answer, “pass” or “skip”. Wrong guesses leave the clock running. Use headphones for audio clues. English speech uses DeepInfra. Correct answers and spoken passes are timed at the estimated end of speech. Wrong guesses leave the timer running.
-3. One ordered edition, one official attempt per browser guest. The 30-second clock measures active clue time plus penalties, excluding countdown and media loads. The small bar on the clue shows its own deadline. More correct answers wins, then lower adjusted time rounded to a tenth. Equal results tie. Camera and microphone record locally with a setup portrait. After the last clue the recording continues for two seconds.
-4. Review your run, compare with any friend who sent you their link and unlock their optional replay. Anyone who already finished sees the comparison immediately. Only fresh attempts require an active release. Keep the original tab open until saving completes. Starting consumes the attempt even if abandoned. The server accepts submissions for ten minutes.
-5. Enable a personal link to share. Photo and recording have separate unchecked options on first share. Recordings stay in memory until shared and are lost on reload. Anyone with the link can see the shared score and portrait. Replay also requires a finished run on this edition. Making a link private removes shared media. Copies saved by recipients remain outside the app.
+1. Start from a drop or a personal /p/ link. Invites show the available portrait, category, username, accuracy and adjusted time. Enter a username before granting camera and microphone access.
+2. Tap **Enable camera & mic** and allow access to both devices. When the waveform appears, say “Ready” to start. If the transcription service responds but misses the command, tap **Start game**. The game will not start without camera and microphone. Say an English answer, “pass” or “skip”. A red cross and a descending tone signal a wrong guess. Keep trying until the deadline. Use headphones for audio clues. English speech uses DeepInfra. Correct answers and spoken passes are timed at the estimated end of speech. Wrong guesses leave the timer running.
+3. One ordered edition, one official attempt per browser guest. The 70-second clock measures active clue time plus penalties, excluding countdown and media loads. The small bar on the clue shows its own deadline. More correct answers wins, then lower adjusted time rounded to a tenth. Equal results tie. Camera and microphone record locally with a setup portrait. After the last clue the recording continues for two seconds.
+4. Review your run, compare with any friend who sent you their link and unlock their available replay. Anyone who already finished sees the comparison immediately. Only fresh attempts require an active release. Keep the original tab open until saving completes. Starting consumes the attempt even if abandoned. The server accepts submissions for ten minutes.
+5. **Share my time** publishes the score, available portrait, JPEG scorecard and available recording together. Keep the tab open during upload. Local media is lost on reload. Anyone with the link can see the score and image. The shared recording requires completing the same edition and expires after seven days. Making a link private removes shared media. Copies or previews saved by others can remain. **Send image + link** hands the JPEG and caption with the challenge URL to supported share sheets. If the destination drops either, use **Save image** and **Copy caption & link** separately.
 
 ## Updating an existing installation
 
-Preserve the database and Blob store. Back up before deployment. The schema adds performances, footage and pulse_events tables and indexes automatically on server startup. This update also creates a voice_limits counter table and requires DEEPINFRA_API_KEY for voice. New scores are independent of legacy /c/ rooms, which retain their original rules and links. Use a preview deployment with isolated storage first. Test a published drop in two guest profiles, including mic access, replay playback after completing the game, private link revocation and an existing room. Verify on mobile Safari and Chrome with actual devices. No production changes are made by extracting this archive.
+Preserve the database and Blob store. Back up before deployment. The schema adds performances, footage, score_images and pulse_events tables and indexes automatically on server startup. This update also creates a voice_limits counter table and requires DEEPINFRA_API_KEY for voice. New scores are independent of legacy /c/ rooms, which retain their original rules and links. Use a preview deployment with isolated storage first. Test a published drop in two guest profiles, including mic access, replay playback after completing the game, private link revocation and an existing room. Verify on mobile Safari and Chrome with actual devices. No production changes are made by extracting this archive.
 
 ## Operation
 
