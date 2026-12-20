@@ -11,13 +11,29 @@ This is the live beargo app. Production is already wired:
 - Media: Vercel Blob store `beargo-media` for Studio uploads and reaction recordings
 - Domain: `beargo.pro` stays on this Vercel project
 
-Secrets are **not** in this ZIP. They live only in Vercel Environment Variables: `DATABASE_URL`, `STUDIO_KEY`, `BLOB_READ_WRITE_TOKEN`, `BLOB_ACCESS`, `SECURE_COOKIE`, and `EDITOR_TZ`. Do not commit those values. Local play does not need them.
+Secrets are **not** in this ZIP. They live only in Vercel Environment Variables: `DATABASE_URL`, `STUDIO_KEY`, `BLOB_READ_WRITE_TOKEN`, `BLOB_ACCESS`, `SECURE_COOKIE`, `EDITOR_TZ` and `DEEPINFRA_API_KEY`. Do not commit those values.
 
 A push to `main` updates the live site. Keep `vercel.json`, `schema.sql`, and the production env names intact unless the change is intentional. After local edits, run `npm install` and `node --test tests.mjs`.
 
+## DeepInfra voice setup
+
+1. Sign in at https://deepinfra.com/dash/keys and create a key that can run inference. Check the account has available credit or billing. Copy the key privately.
+2. In Vercel, open the **beargo** project, then **Settings → Environment Variables**. Add `DEEPINFRA_API_KEY` with the raw token (no quotes or Bearer prefix). Enable Production and, if testing on a trusted preview, Preview. Save and deploy the updated source. No client-side key or model variable is used. Keep your existing Neon, Vercel Blob, Studio, cookie and timezone settings.
+3. Locally you may use `node --env-file=.env server.mjs` with only the DeepInfra variable in a private .env file. Ordinary `node server.mjs` reads variables exported by your shell. Do not copy empty production settings or secrets into source control.
+4. Visit /admin over HTTPS or localhost. Open a draft or duplicate an existing edition for testing. Expand **Test voice** and speak one answer. Use **Rehearse** for an entire round, including deliberate misses and corrections. Check the per-clue speech report before publishing. Its times measure HTTP round trips, excluding silence detection. No public attempt is consumed. Check at least one mobile browser on cellular and Wi-Fi.
+5. If Check mic reports a configuration problem, check the environment scope, key, credit and deployment. Confirm browser camera and microphone permissions. Test with headphones for media clues. Never paste keys into Studio or the browser console.
+
+### How it works
+
+The bundled WebRTC voice detector (libfvad WebAssembly) processes 20 ms mono frames locally using an AudioWorklet. It buffers up to 200 ms before speech, waits for about 240 ms of quiet after the last voiced frame and splits sustained speech at 4.3 seconds. Detected audio, including any nearby sounds, is sent as short 16 kHz WAV files to /api/speech. The server uses DeepInfra's native openai/whisper-large-v3 endpoint. No browser dictation fallback is used for Beat My Time. Legacy /c/ rooms retain the original implementation.
+
+Mic setup, voice checks, rehearsals, guesses, corrections and retries can all generate billable requests. Beargo does not persist the WAV requests or raw transcripts. DeepInfra receives the audio and, for games with three or more distinct answers, a limited list of canonical answers for spelling context. Review provider data handling and billing before launch. Optional shared replays are a separate feature. Rehearsal transcripts are shown locally. Short answers require an exact phrase or Studio alias. Longer answers also allow limited spelling and sound variations. Add explicit aliases for numbers, initials and uncommon pronunciations.
+
+The server validates WAV data, active run ownership or Studio sessions and time limits. It uses database counters for public mic checks (10 per guest per minute), gameplay (64 requests per run per hour), public network traffic (360 per IP per minute) and Studio checks (120 per guest per minute). Apply additional platform-level abuse controls and monitor costs for a public launch. The counters are not a hard spending cap. Clips are processed in spoken order even if responses arrive out of order. At a deadline, pending guesses can finish processing. If a transcription request fails, retry from the same screen within the existing ten-minute attempt window. Do not reload. Transcription and speech timing can still make mistakes.
+
 ## First run
 
-1. Extract the ZIP into a **new folder**. Install Node.js 24 if necessary. Local play needs no external API key. Run `npm ci` and `npm run build`.
+1. Extract the ZIP into a **new folder**. Install Node.js 24 if necessary. For voice play, export `DEEPINFRA_API_KEY` into the server environment. Studio editing and automated tests work without it. Run `npm ci` and `npm run build`.
 2. In this folder run `node server.mjs`. Keep that terminal running.
 3. Open http://localhost:3000/admin and paste the key from the newly created plain text file **data/studio.key**. Never put the key in a URL or send it to players. If STUDIO_KEY is set instead, use its value.
 4. Select **New game**. Add a title and short hook. Add a cover photo or keep the crowned bear. Leave the date blank for an always-available game. Choose today or a future date for an exclusive daily edition. Dates use America/Chicago by default.
@@ -33,7 +49,7 @@ The app ships with **zero games**. The first screen says “No drops yet.” The
 - Use the preset theme. Add text, emoji or media with an optional overlaid prompt. Combine zoom, blur, silhouette or pixel reveals across photo clues.
 - Drag clues into order or use the arrows. Each clue has its own 5, 8, 10 or 12 second clock. If a player does not answer in time, that clue clock runs out. Expand the notes row for missing answers or alias conflicts.
 - Enter alternatives as comma-separated aliases. Expand Test voice for the same English phrase matcher used by the game. Try different pronunciations and add common transcriptions. The typed transcript test also works without microphone access.
-- Save before leaving. Rehearse saves a draft automatically and lets you play through a scorecard preview. Rehearsals never enable links, count as attempts or upload recordings. Publishing locks the edition.
+- Save before leaving. Rehearse saves a draft automatically and lets you play through a scorecard preview. Rehearsals send speech clips for transcription but never publish a link, count as an attempt or upload a replay. Publishing locks the edition.
 - Analytics covers Beat My Time runs. Plays include starts, including abandoned attempts. Think time excludes the pass penalty. Invite conversion counts first-time invite visitors who later completed that edition in the same browser. Replay starts count unique guests starting at least one friend replay, divided by guests offered a replay, including those who still had to play. These are guest counts per edition, not verified identities, full watches or confirmed social sends. Link and playback events only begin after upgrade. The Games list also includes legacy room statistics.
 
 ## Directing the round
@@ -54,14 +70,14 @@ Write 1–24 clues in any order. Choose a 5, 8, 10 or 12 second clock per clue. 
 ## Beat My Time
 
 1. Start from a drop or a personal /p/ link. An invite shows one static setup portrait if shared, plus the category, nickname, mode, accuracy and adjusted time. Link previews include score text. The downloadable vertical scorecard also includes any shared portrait.
-2. Turn on the camera, check the mic, say “bear” and then “ready” or tap Start. The game will not start without camera and microphone. Say an English answer, “pass” or “skip”. Wrong guesses leave the clock running. Use headphones for audio clues. Speech recognition may use your browser provider and network. Time includes recognition latency.
+2. Turn on the camera, check the mic, say “bear” and then “ready” or tap Start. The game will not start without camera and microphone. Say an English answer, “pass” or “skip”. Wrong guesses leave the clock running. Use headphones for audio clues. English speech uses DeepInfra. Correct answers and spoken passes are timed at the estimated end of speech. Wrong guesses leave the timer running.
 3. One ordered edition, one official attempt per browser guest. The 30-second clock measures active clue time plus penalties, excluding countdown and media loads. The small bar on the clue shows its own deadline. More correct answers wins, then lower adjusted time rounded to a tenth. Equal results tie. Camera and microphone record locally with a setup portrait. After the last clue the recording continues for two seconds.
 4. Review your run, compare with any friend who sent you their link and unlock their optional replay. Anyone who already finished sees the comparison immediately. Only fresh attempts require an active release. Keep the original tab open until saving completes. Starting consumes the attempt even if abandoned. The server accepts submissions for ten minutes.
 5. Enable a personal link to share. Photo and recording have separate unchecked options on first share. Recordings stay in memory until shared and are lost on reload. Anyone with the link can see the shared score and portrait. Replay also requires a finished run on this edition. Making a link private removes shared media. Copies saved by recipients remain outside the app.
 
 ## Updating an existing installation
 
-Preserve the database and Blob store. Back up before deployment. The schema adds performances, footage and pulse_events tables and indexes automatically on server startup. No new environment variables. New scores are independent of legacy /c/ rooms, which retain their original rules and links. Use a preview deployment with isolated storage first. Test a published drop in two guest profiles, including mic access, replay playback after completing the game, private link revocation and an existing room. Verify on mobile Safari and Chrome with actual devices. No production changes are made by extracting this archive.
+Preserve the database and Blob store. Back up before deployment. The schema adds performances, footage and pulse_events tables and indexes automatically on server startup. This update also creates a voice_limits counter table and requires DEEPINFRA_API_KEY for voice. New scores are independent of legacy /c/ rooms, which retain their original rules and links. Use a preview deployment with isolated storage first. Test a published drop in two guest profiles, including mic access, replay playback after completing the game, private link revocation and an existing room. Verify on mobile Safari and Chrome with actual devices. No production changes are made by extracting this archive.
 
 ## Operation
 

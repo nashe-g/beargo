@@ -164,7 +164,7 @@ function edit(){
  ${q.emoji?'<div class="emojiSet">'+Array.from('🎤🎬🔥👑💔🚀💅🐻🎧🤯🍿⚡🌍🏆🎯').map(t=>'<button>'+t+'</button>').join('')+'</div>':''}
  ${label(q.emoji?'Emoji puzzle':q.asset?'Overlay prompt (optional)':'On-screen prompt','prompt','text',150)}
  ${label('Answer first, then aliases separated by commas','answers','text',1600)}
- <details class="test"><summary>Test voice &amp; alternate pronunciations</summary><p>Try an English answer. Your browser may send audio to its speech provider.</p><div class="row"><input aria-label="Test transcript" id="tryWords" placeholder="Or type a transcript"><button id="tryMic">Test mic</button></div><small id="transcript" role="status"></small></details>
+ <details class="test"><summary>Test voice &amp; alternate pronunciations</summary><p>Test one English answer with DeepInfra Whisper Large V3. Your short recording goes to DeepInfra. Rehearse to test the full game with its vocabulary.</p><div class="row"><input aria-label="Test transcript" id="tryWords" placeholder="Or type a transcript"><button id="tryMic">Test mic</button></div><small id="transcript" role="status"></small></details>
  <div class="row"><label>Seconds${options('seconds',[5,8,10,12])}</label>
  ${av?label('Start (s)','start','number')+label('Clip (s)','clip','number'):q.type==='image'?'<label>Reveal'+options('effect',['plain','zoom','blur','shadow','pixel'])+'</label>':''}
  ${q.type==='video'?'<label>Mute clip<input type="checkbox" id="silent"></label>':''}</div>

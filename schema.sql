@@ -105,3 +105,10 @@ CREATE TABLE IF NOT EXISTS pulse_events(
  edition TEXT NOT NULL, kind TEXT NOT NULL, guest TEXT NOT NULL,
  PRIMARY KEY(edition,kind,guest)
 );
+
+CREATE TABLE IF NOT EXISTS voice_limits (
+ bucket TEXT PRIMARY KEY,
+ hits INTEGER NOT NULL,
+ expires BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS voice_expiry ON voice_limits(expires);

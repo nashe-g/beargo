@@ -17,7 +17,7 @@ export function evaluate(cards,events){
   const r=step(cards[n],elapsed,ev)
   if(r.ok)correct++
   elapsed=r.elapsed
-  rows.push({...r,at:Math.max(0,Math.min(30000,Math.round(Number(ev.at)||0)))})
+  rows.push({...r,at:Math.max(0,Math.min(600000,Math.round(Number(ev.at)||0)))})
  }
  if(elapsed<MAX&&events.length!==cards.length)throw Error('Incomplete run')
  return {score:Math.round(elapsed/100)*100,correct,rows}

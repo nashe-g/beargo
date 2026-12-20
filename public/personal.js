@@ -46,7 +46,7 @@ export function layout(content){
   popup(`<h2>Your bear</h2><label>Display name<input id="profileName" maxlength="18" value="${esc(localStorage.player||'')}"></label><button class="btn" id="save">Save name</button><p>This browser remembers your scores. Opening a link in another browser starts a different guest.</p>`)
   $('#save').onclick=()=>{localStorage.player=$('#profileName').value.trim();if($('#handle'))$('#handle').value=localStorage.player;dialog.close()}
  }
- $('#privacy').onclick=()=>popup('<h2>Privacy</h2><p>Your score is private until you enable your personal link. Anyone with it can see your shared photo, score and nickname. Use a nickname. A browser cookie identifies your runs. We count invitation opens and replay starts by guest and edition for Studio analytics.</p><p>Voice recognition may send audio to your browser provider. Our server saves scores and accepted answers. Replay sharing is optional. People with your link can watch it after completing this edition. Replays expire after seven days. Shared portraits remain until you remove them. Remove yours from your result page.</p><p>Your saved scorecard includes your shared portrait if enabled. Other people may still capture their screens.</p>')
+ $('#privacy').onclick=()=>popup('<h2>Privacy</h2><p>Your score is private until you enable your personal link. Anyone with it can see your shared photo, score and nickname. Use a nickname. A browser cookie identifies your runs. We count invitation opens and replay starts by guest and edition for Studio analytics.</p><p>Beargo sends short microphone clips to DeepInfra Whisper Large V3 for English transcription during mic checks and gameplay. Beargo does not store those request clips. Our server saves scores and accepted answers. Replay sharing is optional. People with your link can watch it after completing this edition. Replays expire after seven days. Shared portraits remain until you remove them. Remove yours from your result page.</p><p>Your saved scorecard includes your shared portrait if enabled. Other people may still capture their screens.</p>')
  scrollTo(0,0)
 }
 const previewId=new URLSearchParams(location.search).get('preview')
@@ -116,7 +116,7 @@ function setup(g){
  ${target?`<div class="goal">${face(target)}<span>Beat ${esc(target.name)}</span><b>${metric(target)}</b></div>`:''}
  <p id="ruleset">Say the answer or “pass”. ${g.types.some(t=>t==='audio'||t==='video')?'Use headphones.':''}</p>
  <input id="handle" maxlength="18" aria-label="Nickname" placeholder="Your nickname" value="${esc(localStorage.player)}">
- ${previewId?'':'<small id="notice">Camera and mic stay on this device until you choose to share.</small>'}
+ <small id="notice">Checking your mic sends short speech clips to DeepInfra for transcription during setup and play. Your replay stays on your device until you share it.</small>
  <div class="setup">
   <button class="btn" id="camera">${i('camera')} Turn on camera</button>
   <button class="btn" id="mic" disabled>${i('mic')} Check mic</button>
@@ -149,7 +149,7 @@ function setup(g){
   busy=true;sync();camBtn.disabled=true;micBtn.disabled=true
   const name=$('#handle').value.trim()||'Bear'
   localStorage.player=name
-  const prepare=()=>previewId?{cards:previewGame.cards}:api('begin',{edition:g.id,name,mode:'voice'})
+  const prepare=()=>previewId?{cards:previewGame.cards,preview:previewId}:api('begin',{edition:g.id,name,mode:'voice'})
   try{
    const play=await race({root:main,photoVideo:v,prepare,target,esc,face})
    if(!play)return
@@ -159,7 +159,12 @@ function setup(g){
     me={name,mode:play.mode,correct:test.correct,score:test.score,photo:play.photo,id:'preview'}
     layout(`<article class="recap"><span class="edition">Studio preview</span><h2>${esc(selected.title)}</h2>
      <div class="scoreblock"><div class="meface">${face(me)}</div><div><h1>${sec(me.score)}</h1><b>${me.correct}/${g.count} correct · ${me.mode}</b></div></div>
-     <button id="cardPreview" class="btn">Preview scorecard</button><button id="again" class="line">Play again</button></article>`)
+     <div class="labReport"><b>Speech check · Whisper Large V3</b><small>Heard guesses and request times</small>
+     ${play.events.map((event,k)=>{
+      const attempts=play.diagnostics.filter(d=>d.clue===k+1)
+      return '<div><strong>'+(k+1)+'. '+esc(previewGame.cards[k].answers[0])+'</strong>'+attempts.map(d=>'<p>“'+esc(d.heard||'…')+'” · '+esc(d.method)+' · '+d.ms+' ms</p>').join('')+(event.action==='timeout'?'<p>Timed out</p>':!attempts.length?'<p>Passed</p>':'')+'</div>'
+     }).join('')}</div>
+     <button id="cardPreview"  class="btn">Preview scorecard</button><button id="again" class="line">Play again</button></article>`)
     $('#cardPreview').onclick=()=>poster(true)
     $('#again').onclick=()=>location.reload()
     return
@@ -173,7 +178,9 @@ function setup(g){
   try{await calibrate(message,()=>{
    ready=true;micBtn.innerHTML=i('mic')+' Mic ready';sync()
    message('Say “ready” or tap Start.')
-  },start)}catch{ready=false;message('This game needs your microphone.');sync()}
+  },start,g.id,previewId,error=>{
+   ready=false;micBtn.innerHTML=i('mic')+' Check mic';message(error);sync()
+  })}catch(err){ready=false;stopVoice();message(err.name==='NotAllowedError'?'Allow microphone access to play.':err.message);sync()}
  }
  btn.onclick=start
 }

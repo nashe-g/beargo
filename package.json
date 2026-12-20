@@ -13,6 +13,7 @@
     "test": "node --test tests.mjs"
   },
   "dependencies": {
+    "@ozymandiasthegreat/vad": "2.0.7",
     "@vercel/blob": "^3.0.0",
     "esbuild": "^0.25.0",
     "postgres": "^4.3.0"

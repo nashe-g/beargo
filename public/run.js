@@ -1,18 +1,14 @@
-import {render,show} from './media.js'
-import {clean,matches} from './match.js'
+import {show} from './media.js'
+import {clean,judge} from './match.js'
+import {openMic,recognize} from './speech.js'
 import {step,MAX} from './clock.js'
 import {wake,hit,backing,stopBeat} from './beat.js'
 import {i} from './art.js'
 const $=s=>document.querySelector(s),now=()=>performance.now()
 const wait=n=>new Promise(r=>setTimeout(r,n))
-let mic,cam,recognition,active,listen,failed,rec,context,analyser,buf
-let generation=0
+let mic,cam,rec,voice,calibration,generation=0
 export function stopVoice(){
- generation++
- active=false;listen=null
- try{recognition?.abort()}catch{}
- mic?.getTracks().forEach(t=>t.stop());mic=null;recognition=null
- context?.close().catch(()=>{});context=null
+ generation++;calibration?.abort();voice?.close();voice=mic=null
 }
 export function release(){
  stopVoice();stopBeat()
@@ -33,49 +29,34 @@ function portrait(video){
  g.drawImage(video,(w-s)/2,(h-s)/2,s,s,0,0,384,384)
  return c.toDataURL('image/jpeg',.78)
 }
-export async function calibrate(status,ok,start){
- wake()
- stopVoice();const token=generation
- failed=false
- const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
- if(!Speech||!navigator.mediaDevices)throw Error('This game needs your microphone.')
- const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})
- if(token!==generation){stream.getTracks().forEach(t=>t.stop());return}
- mic=stream
- context=new AudioContext();await context.resume()
- if(token!==generation)return
- analyser=context.createAnalyser();analyser.fftSize=1024;buf=new Uint8Array(1024)
- context.createMediaStreamSource(mic).connect(analyser)
- const speech=recognition=new Speech()
- speech.lang='en-US';speech.continuous=true;speech.interimResults=true;active=true
- speech.onerror=e=>{
-  if(token!==generation)return
-  if(!['no-speech','aborted'].includes(e.error)){
-   failed=true;active=false;status('Mic lost. Check microphone access.')
-  }
- }
- speech.onend=()=>setTimeout(()=>{if(active&&recognition===speech)try{speech.start()}catch{}},90)
- let previous='',handler,prefix=''
- speech.onstart=()=>{previous=prefix=''}
- speech.onresult=ev=>{
-  if(token!==generation)return
-  for(let k=ev.resultIndex;k<ev.results.length;k++){
-   const r=ev.results[k],phrase=clean(r[0].transcript)
-   // Interim dictation can contain words from the preceding clue.
-   if(handler!==listen){handler=listen;prefix=previous}
-   const next=prefix&&phrase.startsWith(prefix+' ')?phrase.slice(prefix.length+1):phrase===prefix?'':phrase
-   previous=r.isFinal?'':phrase
-   if(r.isFinal)prefix=''
-   if(next)listen?.(next,r.isFinal)
-  }
- }
- let passed=false
- listen=s=>{
-  if(passed&&/\bready\b/.test(s))start()
-  else if(/\b(bear|bare|beer)\b/.test(s)){passed=true;ok()}
-  else if(!passed)status('Heard “'+s+'”. Say “bear”.')
- }
- speech.start();status('Say “bear” to check your mic.')
+export async function calibrate(status,ok,start,edition,preview,reset){
+ wake();stopVoice()
+ const token=generation
+ const device=await openMic()
+ if(token!==generation){device.close();return}
+ voice=device;mic=device.stream
+ const controller=calibration=new AbortController()
+ let passed=false,pending=false
+ const timeout=setTimeout(()=>{
+  if(!passed&&!controller.signal.aborted){stopVoice();reset('No mic check yet. Tap Check mic and say “bear” clearly.')}
+ },20000)
+ controller.signal.onabort=()=>clearTimeout(timeout)
+ status('Say “bear” to check your mic.')
+ device.listen(async({clip})=>{
+  if(pending)return
+  pending=true
+  status('Checking…')
+  try{
+   const {text}=await recognize(clip,preview?'studio':'check',preview?'':edition,controller.signal)
+   if(controller.signal.aborted)return
+   const phrase=clean(text)
+   if(passed&&/\bready\b/.test(phrase))start()
+   else if(/\b(bear|bare|beer|bair)\b/.test(phrase)){passed=true;ok()}
+   else status(passed?'Say “ready” or tap Start.':'Heard “'+(text||'…')+'”. Say “bear” again.')
+  }catch(err){
+   if(!controller.signal.aborted){stopVoice();reset(err.message)}
+  }finally{pending=false}
+ })
 }
 function record(){
  const tracks=[...(cam?.getVideoTracks()||[]),...(mic?.getAudioTracks()||[])]
@@ -94,7 +75,9 @@ export async function race({root,photoVideo,prepare,target,esc,face}){
  if(!cam)throw Error('This game needs your camera.')
  if(!mic)throw Error('This game needs your microphone.')
  const photo=portrait(photoVideo)
- listen=null
+ if(!voice.alive())throw Error('Reconnect your microphone and try again.')
+ calibration?.abort();voice.listen(null)
+ const analyser=voice.analyser,buf=new Uint8Array(analyser.fftSize)
  const run=await prepare()
  if(run.played){release();location.replace('/p/'+run.played);return}
  const cards=run.cards
@@ -114,7 +97,7 @@ export async function race({root,photoVideo,prepare,target,esc,face}){
  }
  $('#count').remove()
  let elapsed=0,live=0,duck=false,film,mode='voice'
- const events=[]
+ const events=[],diagnostics=[]
  const display=t=>{
   live=Math.min(t,MAX)
   $('.clock strong').textContent=(live/1000).toFixed(1)
@@ -134,39 +117,90 @@ export async function race({root,photoVideo,prepare,target,esc,face}){
    film=record();first=now()
    backing(()=>({time:live,duck,target:target?.score}))
   }else{paused+=now()-pauseStart;film?.resume()}
-  const start=now(),cap=Math.min(MAX-elapsed,q.seconds*1000)
-  $('#heard').textContent=failed?'Mic lost':'Listening'
-  let done=false,frame
+  let start=now()
+  const at=Math.round(start-first-paused),cap=Math.min(MAX-elapsed,q.seconds*1000)
+  const heard=$('#heard'),pass=$('#pass'),controller=new AbortController()
+  let done=false,frame,expired=false,hold=0
+  const queue=[]
+  heard.textContent='Listening'
   const ev=await new Promise(resolve=>{
-   function settle(action,word=''){
+   function settle(action,word='',end=now()){
     if(done)return
     done=true
-    const used=Math.max(0,Math.round(now()-start))
+    const used=Math.max(0,Math.round(end-start))
     if(used>=cap||document.hidden){action='timeout';word=''}
-    cancelAnimationFrame(frame);listen=null;$('#pass').onclick=null
+    controller.abort();cancelAnimationFrame(frame);voice.listen(null);pass.onclick=null
     m?.pause?.()
-    resolve({action,word,used:Math.min(cap,used),at:Math.round(start-first-paused)})
+    resolve({action,word,used:Math.min(cap,used),at})
    }
-   function answer(s){
-    if(!s)return
-    $('#heard').textContent=s
-    const a=q.answers.find(a=>matches({answers:[a]},s))
-    if(a)settle('answer',a)
-    else if(/^(pass|skip)$/.test(s))settle('pass')
+   function drain(){
+    if(done||hold)return
+    while(queue.length&&queue[0].ready){
+     const item=queue[0]
+     if(item.error){
+      // Retry the same PCM without re-recording or spending the clue clock.
+      const resumeMedia=m?.paused===false
+      hold=now();film?.pause();voice.listen(null);m?.pause?.()
+      const panel=document.createElement('div')
+      panel.className='voicePause'
+      const label=document.createElement('p'),retry=document.createElement('button')
+      label.textContent=item.error
+      retry.textContent='Retry this answer'
+      panel.append(label,retry);$('.race').append(panel)
+      retry.onclick=()=>{
+       panel.remove()
+       const lost=now()-hold
+       paused+=lost;start+=lost
+       for(const queued of queue)queued.end+=lost
+       hold=0;film?.resume()
+       if(!expired){voice.listen(submit);if(resumeMedia)m.play().catch(()=>{})}
+       send(item)
+      }
+      return
+     }
+     queue.shift()
+     const result=judge(q,item.text)
+     if(!run.id)diagnostics.push({clue:j+1,expected:q.answers[0],heard:item.text,method:result.method,ms:item.ms})
+     if(result.action!=='miss')return settle(result.action,result.word,item.end)
+     heard.textContent=result.method==='Unclear'?'Listening':'Try again'
+    }
+    if(expired&&!queue.length)settle('timeout')
+   }
+   async function send(item){
+    item.ready=false;item.error=null
+    heard.textContent='Checking…'
+    try{Object.assign(item,await recognize(item.clip,run.id?'play':'studio',run.id||run.preview,controller.signal))}
+    catch(error){item.error=error.message}
+    if(done)return
+    item.ready=true;drain()
+   }
+   function submit(part){
+    if(done||hold||part.end-start>=cap)return
+    queue.push(part);send(part)
    }
    function tick(){
     if(done)return
-    const t=now()-start
-    if(document.hidden||t>=cap)return settle('timeout')
-    display(elapsed+t)
-    $('.limit').style.transform='scaleX('+(1-t/cap)+')'
-    analyser.getByteTimeDomainData(buf)
-    $('#wave').style.setProperty('--amp',Math.min(1,Math.max(...buf)/35-3.55))
-    if(failed)$('#heard').textContent='Mic lost'
+    if(!hold){
+     const t=now()-start
+     if(document.hidden)return settle('timeout')
+     if(!expired&&t>=cap){
+      expired=true
+      voice.flush()
+      m?.pause?.()
+      drain()
+      if(done)return
+     }
+     const shown=Math.min(cap,queue.length?queue[0].end-start:t)
+     display(elapsed+shown)
+     $('.limit').style.transform='scaleX('+(1-shown/cap)+')'
+     analyser.getByteTimeDomainData(buf)
+     $('#wave').style.setProperty('--amp',Math.min(1,Math.max(...buf)/35-3.55))
+     if(!voice.alive())heard.textContent='Mic lost · tap Pass'
+    }
     frame=requestAnimationFrame(tick)
    }
-   listen=answer
-   $('#pass').onclick=()=>settle('pass')
+   voice.listen(submit)
+   pass.onclick=()=>{if(!expired&&!hold)settle('pass')}
    tick()
   })
   const row=step(q,elapsed,ev)
@@ -184,7 +218,7 @@ export async function race({root,photoVideo,prepare,target,esc,face}){
  if(film)await wait(2000)
  const clip=await film?.stop()
  release()
- return {events,photo,clip,mode,id:run.id}
+ return {events,photo,clip,mode,id:run.id,diagnostics}
 }
 const resize=()=>document.documentElement.style.setProperty('--height',(window.visualViewport?.height||innerHeight)+'px')
 window.visualViewport?.addEventListener('resize',resize)

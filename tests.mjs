@@ -7,7 +7,7 @@ import {randomBytes} from 'node:crypto'
 test('empty install through publication, uploads, private preview and crown race',async t=>{
  const dir=mkdtempSync('./test-')
  const key=randomBytes(20).toString('hex')
- const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,STUDIO_KEY:key,DATA_DIR:dir,PORT:'0',DATABASE_URL:'',BLOB_READ_WRITE_TOKEN:'',VERCEL:''},stdio:['ignore','pipe','inherit']})
+ const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,STUDIO_KEY:key,DATA_DIR:dir,PORT:'0',DATABASE_URL:'',DEEPINFRA_API_KEY:'',BLOB_READ_WRITE_TOKEN:'',VERCEL:''},stdio:['ignore','pipe','inherit']})
  t.after(async()=>{child.kill();await once(child,'exit');rmSync(dir,{recursive:true,force:true})})
  const base='http://127.0.0.1:'+String((await once(child.stdout,'data'))[0]).trim().split(' ').at(-1)
  const get=async path=>fetch(base+path)
@@ -90,7 +90,7 @@ test('empty install through publication, uploads, private preview and crown race
 test('personal links, attempts, score integrity and replay gate',async t=>{
  const dir=mkdtempSync('./test-')
  const key=randomBytes(20).toString('hex')
- const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,STUDIO_KEY:key,DATA_DIR:dir,PORT:'0',DATABASE_URL:'',BLOB_READ_WRITE_TOKEN:'',VERCEL:''},stdio:['ignore','pipe','inherit']})
+ const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,STUDIO_KEY:key,DATA_DIR:dir,PORT:'0',DATABASE_URL:'',DEEPINFRA_API_KEY:'',BLOB_READ_WRITE_TOKEN:'',VERCEL:''},stdio:['ignore','pipe','inherit']})
  t.after(async()=>{child.kill();await once(child,'exit');rmSync(dir,{recursive:true,force:true})})
  const base='http://127.0.0.1:'+String((await once(child.stdout,'data'))[0]).trim().split(' ').at(-1)
  const get=async path=>fetch(base+path)
@@ -125,6 +125,9 @@ test('personal links, attempts, score integrity and replay gate',async t=>{
  }
  await admin('archive',{id:later.id})
  const {id:edition}=await admin('publish',{title:'Timed',date:today,cards})
+ const mic=await fetch(base+'/api/speech',{method:'POST',headers:{'Content-Type':'audio/wav','X-Voice':'check','X-Voice-Id':edition},body:wav(Array(12).fill(new Int16Array(320)))})
+ assert.equal(mic.status,400)
+ assert.match((await mic.json()).error,/DEEPINFRA_API_KEY/)
  const init={edition,mode:'voice',name:'Jo'}
  const {id}=await a('run-begin',init)
  await assert.rejects(a('run-begin',init))
@@ -169,4 +172,50 @@ test('budget caps and tie resolution',()=>{
  assert.equal(compare(x,x),0)
  assert.equal(compare({...x,score:100},x),1)
  assert.equal(compare({...x,correct:1},{...x,score:100}),1)
+})
+
+import {validateWav,transcribe} from './lib/speech.mjs'
+import {gate,wav} from './public/speech.js'
+import {judge} from './public/match.js'
+test('speech clips retain onset, omit idle silence and timestamp the last voiced frame',async()=>{
+ const vad=gate({processFrame:f=>Number(f[0]!==0)})
+ const quiet=new Int16Array(320),word=quiet.slice().fill(4500)
+ for(let t=0;t<500;t+=20)assert.equal(vad.frame(quiet,t),undefined)
+ for(let t=500;t<=800;t+=20)vad.frame(word,t)
+ for(let t=820;t<1040;t+=20)vad.frame(quiet,t)
+ const {clip,end}=vad.frame(quiet,1040)
+ assert.equal(end,800)
+ assert.equal(clip.size,44+640*(10+16+12))
+ validateWav(Buffer.from(await clip.arrayBuffer()))
+ assert.equal(vad.flush(),null)
+ for(let t=0;t<300;t+=20)vad.frame(word,t)
+ assert.equal(vad.flush().end,280)
+})
+test('Whisper Large V3 multipart request and sanitized failures',async()=>{
+ const body=Buffer.from(await wav(Array(10).fill(new Int16Array(320))).arrayBuffer())
+ validateWav(body)
+ assert.throws(()=>validateWav(body.subarray(0,80)))
+ assert.throws(()=>validateWav(Buffer.alloc(6000)))
+ const game={cards:['Lemon','Pear','Apple'].map(a=>({answers:[a]}))}
+ const result=await transcribe(body,game,'fake',async(url,options)=>{
+  assert.equal(url,'https://api.deepinfra.com/v1/inference/openai/whisper-large-v3')
+  assert.equal(options.headers.Authorization,'Bearer fake')
+  assert.equal(options.body.get('language'),'en')
+  assert.equal(options.body.get('audio').type,'audio/wav')
+  assert.match(options.body.get('initial_prompt'),/Pear/)
+  return Response.json({text:'  Apple. ',inference_status:{runtime_ms:100}})
+ })
+ assert.deepEqual(result,{text:'Apple.'})
+ await assert.rejects(transcribe(body,null,'fake',async()=>new Response('secret',{status:401})),/rejected the API key/)
+ await assert.rejects(transcribe(body,null,'fake',async()=>Response.json({})),/invalid transcript/)
+})
+test('voice aliases, short near-misses, common variants and commands',()=>{
+ const q={answers:['Shakespeare','Bard']}
+ assert.equal(judge(q,'The bard!').method,'Alias')
+ assert.equal(judge(q,'Shake speare').word,'Shakespeare')
+ assert.equal(judge({answers:['Beyoncé']},'Beyonce').word,'Beyoncé')
+ assert.equal(judge({answers:['Iran']},'Iraq').action,'miss')
+ assert.equal(judge(q,'skip!').action,'pass')
+ assert.equal(judge(q,'').action,'miss')
+ assert.equal(judge(q,'Shakespear').action,'answer')
 })

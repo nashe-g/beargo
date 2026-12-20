@@ -1,4 +1,5 @@
-import {clean,matches} from './match.js'
+import {openMic,recognize} from './speech.js'
+import {clean,judge} from './match.js'
 const $=s=>document.querySelector(s)
 export function balance(g){
  const notes=[],seen=new Map()
@@ -30,27 +31,39 @@ export function balance(g){
   const p=document.createElement('p');p.textContent=note;box.append(p)
  }
 }
-let speech
+let session
 export function stopTest(){
- if(speech){speech.onend=speech.onresult=speech.onerror=null;speech.abort();speech=null}
+ session?.abort();session=null
 }
+addEventListener('pagehide',stopTest)
 export function voice(q){
  const btn=$('#tryMic'),line=$('#transcript')
- const judge=t=>{
-  line.textContent=(matches(q,t)?'Accepted':/^(pass|skip)$/.test(clean(t))?'Pass command':'Try again')+' · “'+t+'”'
+ const check=(t,ms)=>{
+  const result=judge(q,t)
+  line.textContent=(result.action==='answer'?'Accepted · ':'')+result.method+' · “'+(t||'…')+'”'+(ms==null?'':' · '+ms+' ms')
  }
- $('#tryWords').oninput=ev=>judge(ev.target.value)
- btn.onclick=()=>{
-  if(speech){stopTest();btn.textContent='Test mic';return}
-  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
-  if(!Speech){line.textContent='Voice unavailable here. Type a transcript to test it.';return}
-  speech=new Speech()
-  speech.lang='en-US';speech.interimResults=true
-  speech.onresult=ev=>judge(ev.results[0][0].transcript)
-  speech.onerror=()=>line.textContent='Check microphone access or type a transcript.'
-  speech.onend=()=>{speech=null;btn.textContent='Test mic'}
-  try{speech.start();btn.textContent='Stop';line.textContent='Listening…'}
-  catch{stopTest();line.textContent='Could not start speech recognition.'}
+ $('#tryWords').oninput=ev=>check(ev.target.value)
+ btn.onclick=async()=>{
+  if(session){stopTest();line.textContent='';return}
+  const controller=session=new AbortController()
+  let mic,timer
+  const finish=()=>{if(session===controller)stopTest()}
+  controller.signal.onabort=()=>{clearTimeout(timer);mic?.close();btn.textContent='Test mic'}
+  btn.textContent='Stop';line.textContent='Opening microphone…'
+  try{
+   mic=await openMic()
+   if(controller.signal.aborted){mic.close();return}
+   line.textContent='Listening… Say one answer.'
+   timer=setTimeout(()=>{finish();line.textContent='No speech detected. Try again.'},12000)
+   mic.listen(async({clip})=>{
+    clearTimeout(timer);mic.close();line.textContent='Checking…'
+    try{
+     const data=await recognize(clip,'studio','',controller.signal)
+     if(!controller.signal.aborted)check(data.text,data.ms)
+    }catch(err){if(!controller.signal.aborted)line.textContent=err.message}
+    finally{finish()}
+   })
+  }catch(err){finish();line.textContent=err.message}
  }
 }
 const percent=(n,d)=>Number(d)?Math.round(n*100/d)+'%':'—'
