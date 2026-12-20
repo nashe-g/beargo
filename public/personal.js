@@ -115,14 +115,14 @@ function setup(g){
  <h2>${esc(g.title)}</h2>
  <p>${g.count} clues · 30s max</p>
  ${target?`<div class="goal">${face(target)}<span>Beat ${esc(target.name)}</span><b>${metric(target)}</b></div>`:''}
- <p id="ruleset">Say your answer. “Pass” adds 2s. ${g.types.some(t=>t==='audio'||t==='video')?'Use headphones.':''}</p>
+ <p id="ruleset">Say the answer or “pass”. ${g.types.some(t=>t==='audio'||t==='video')?'Use headphones.':''}</p>
  <input id="handle" maxlength="18" aria-label="Nickname" placeholder="Your nickname" value="${esc(localStorage.player)}">
  <div class="setup">
   <div id="soundcheck" aria-hidden="true" hidden></div>
   <p id="message" role="status" aria-live="polite"></p>
   <button class="btn" id="enable">${i('camera')} Enable camera &amp; mic</button>
   <button class="btn" id="start" hidden>Start game ${i('play')}</button>
-  <small id="hint">Say “Ready” to start. Short speech clips go to DeepInfra for transcription. Your replay stays private until you share it.</small>
+  <small id="hint">Say “Ready” to start.</small>
   <button id="cancelSetup" hidden>Cancel setup</button>
   <small id="diagnostic" hidden></small>
  </div></article>`)
@@ -135,7 +135,6 @@ function setup(g){
  const bars=Array.from({length:23},()=>meter.appendChild(document.createElement('i')))
  const levels=Array(23).fill(0)
  function level(power){
-  if(meter.hidden)hint.textContent='Mic live · Short speech clips go to DeepInfra.'
   meter.hidden=false
   levels.shift();levels.push(power)
   bars.forEach((bar,j)=>bar.style.height=(4+28*levels[j])+'px')
@@ -164,7 +163,7 @@ function setup(g){
   if(busy||enable.disabled)return
   enable.disabled=true;enable.hidden=true;cancel.hidden=false;diagnostic.hidden=true
   message('Opening camera & mic…')
-  hint.textContent='Allow both permissions. Short speech clips go to DeepInfra for transcription.'
+  hint.textContent='Allow camera and microphone.'
   connect({photoVideo:v,edition:g.id,preview:previewId,status:message,level,reset,
    verified(command){
     ready=true;btn.hidden=false
