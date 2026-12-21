@@ -1,3 +1,4 @@
+import {seekReveal} from './reveal.js'
 import {show} from './media.js'
 import {judge,isReady} from './match.js'
 import {openMic,recognize,setupError} from './speech.js'
@@ -124,7 +125,7 @@ export async function race({root,photoVideo,prepare,target,esc,face}){
   const pauseStart=now()
   film?.pause()
   const m=await show(q)
-  currentMedia=m
+  currentMedia=m;seekReveal(m,0)
   if(!j){
    film=record();first=now()
    backing(()=>({time:live,duck:duck&&currentMedia?.paused===false,target:target?.score}))
@@ -211,6 +212,7 @@ export async function race({root,photoVideo,prepare,target,esc,face}){
       if(done)return
      }
      const shown=Math.min(cap,queue.length?queue[0].end-start:t)
+     seekReveal(m,hold?hold-start:t)
      display(elapsed+shown)
      $('.limit').style.transform='scaleX('+(1-shown/cap)+')'
      analyser.getByteTimeDomainData(buf)

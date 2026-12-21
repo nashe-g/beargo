@@ -1,5 +1,11 @@
 # beargo. / Beat My Time
 
+## Track edition
+
+See LAUNCH.md for the first week, device checks and privacy safeguards. Keep the existing environment and infrastructure. There are no new services or migrations for this design update. The Studio accent stored as violet now displays as Track orange so existing editions inherit the new palette.
+
+Make vertical video is available after a recorded run in the original results tab on browsers with canvas recording, Web Audio and MediaRecorder. Export is local and runs in real time. Keep the tab visible. The 720 × 1280 file uses MP4 when the tested codec is available or WebM on other supported devices. It contains the voice recording, game media, answer feedback and a short signoff. It leaves out the background music bed. Browser and destination support varies. Use Share my time to publish the spoiler-free card, challenge link and gated replay. A local export includes spoilers and cannot be revoked after distribution.
+
 ## Seven-clue release
 
 Keep the existing Vercel, Neon, Blob and DeepInfra configuration. No new variables are needed. The application creates the score_images table on startup. Back up production before upgrading and test with isolated preview storage.
@@ -54,7 +60,7 @@ The server validates WAV data, active run ownership or Studio sessions and time 
 1. Extract the ZIP into a **new folder**. Install Node.js 24 if necessary. For voice play, export `DEEPINFRA_API_KEY` into the server environment. Studio editing and automated tests work without it. Run `npm ci` and `npm run build`.
 2. In this folder run `node server.mjs`. Keep that terminal running.
 3. Open http://localhost:3000/admin and paste the key from the newly created plain text file **data/studio.key**. Never put the key in a URL or send it to players. If STUDIO_KEY is set instead, use its value.
-4. Select **New game**. Add a title and short hook. Add a cover photo or keep the crowned bear. Leave the date blank for an always-available game. Choose today or a future date for an exclusive daily edition. Dates use America/Chicago by default.
+4. Select **New game**. Add a title and short hook. Add a cover photo or keep the running bear. Leave the date blank for an always-available game. Choose today or a future date for an exclusive daily edition. Dates use America/Chicago by default.
 5. Upload your first clue, write a text clue, or combine a prompt with an upload. Enter the answer and comma-separated aliases. Build up to seven clues, save the draft, and use **Rehearse**. This opens a phone-sized private preview with the real player. It won't create a score or a link.
 6. **Publish** locks the game. Visit http://localhost:3000 in a fresh tab or reload the home page. Play once, then select **Share my time**. Test the link in a different browser profile. A tab with the same guest cookie is still you.
 7. For other phones use an HTTPS deployment. A localhost link only works on the device running the server.
@@ -74,7 +80,7 @@ The app ships with **zero games**. The first screen says “No drops yet.” The
 
 Publish exactly seven ordered clues. Each has a ten-second deadline. Shorter drafts can be rehearsed. Passing adds two seconds to the time already used. The round ends at 70 seconds including penalties or when the last clue is done. Media clips can end before the clue deadline.
 
-- Photo — try zoom out, gradual focus, or silhouette. Use PNG with transparent surroundings for silhouettes. Opaque photos become rectangles under the silhouette filter. Animated GIFs also work.
+- Photo — try zoom out, gradual focus, or silhouette. Use PNG with transparent surroundings for silhouettes. Opaque photos use a two-tone treatment. Scrub the Studio preview to see any moment and use the circular arrow to restart. Each effect resolves after eight seconds. Use Plain for animated GIFs to keep motion throughout.
 - Video — choose a starting second, a clip length and optional mute. Use “what happens next?” with a short cut, or ask players to name a dance without the soundtrack.
 - Audio — upload a sound, select a half-second fragment, leave players several seconds to guess. Encourage headphones so the sound does not enter their mic.
 - Text — use a short phrase, initials, a quote or visual riddle. A prompt can also accompany any media. Keep prompts and after-answer punchlines short enough for a phone.

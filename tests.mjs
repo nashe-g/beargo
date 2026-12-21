@@ -11,7 +11,7 @@ test('empty install through publication, uploads, private preview and crown race
  t.after(async()=>{child.kill();await once(child,'exit');rmSync(dir,{recursive:true,force:true})})
  const base='http://127.0.0.1:'+String((await once(child.stdout,'data'))[0]).trim().split(' ').at(-1)
  const get=async path=>fetch(base+path)
- for(const path of ['/','/admin','/studio.js','/app.js','/media.css','/king.png','/duel.js','/match.js','/media.js','/studio.css','/remix.css'])assert.equal((await get(path)).status,200,path)
+ for(const path of ['/','/admin','/studio.js','/app.js','/media.css','/dash.svg','/still.svg','/paw.svg','/reveal.js','/vertical.js','/duel.js','/match.js','/media.js','/studio.css','/remix.css'])assert.equal((await get(path)).status,200,path)
  function player(studio=false){
   let cookie=''
   return async(op,body={},type)=>{
@@ -28,7 +28,7 @@ test('empty install through publication, uploads, private preview and crown race
  await admin('login',{key})
  await assert.rejects(admin('upload',Buffer.from('not a valid image stream'),'image/png'))
  const {today}=await admin('list')
- const pic=await admin('upload',readFileSync('public/king.png'),'image/png')
+ const pic=await admin('upload',Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7ZkAAAAASUVORK5CYII=','base64'),'image/png')
  const cards=[{prompt:'Test',answers:['Test','Alias'],asset:'',seconds:5,effect:'plain'}, {prompt:'',answers:['Fixture'],asset:pic.id,seconds:8,effect:'zoom'}]
  if(process.env.FIXTURES){
   for(const [file,type] of [['test.wav','audio/wav'],['test.mp4','video/mp4']]){
@@ -95,7 +95,7 @@ test('personal links, attempts, score integrity and replay gate',async t=>{
  t.after(async()=>{child.kill();await once(child,'exit');rmSync(dir,{recursive:true,force:true})})
  const base='http://127.0.0.1:'+String((await once(child.stdout,'data'))[0]).trim().split(' ').at(-1)
  const get=async path=>fetch(base+path)
- for(const path of ['/','/admin','/studio.js','/app.js','/media.css','/king.png','/duel.js','/match.js','/media.js','/studio.css','/remix.css'])assert.equal((await get(path)).status,200,path)
+ for(const path of ['/','/admin','/studio.js','/app.js','/media.css','/dash.svg','/still.svg','/paw.svg','/reveal.js','/vertical.js','/duel.js','/match.js','/media.js','/studio.css','/remix.css'])assert.equal((await get(path)).status,200,path)
  function player(studio=false){
   let cookie=''
   return async(op,body={},type)=>{
@@ -110,7 +110,7 @@ test('personal links, attempts, score integrity and replay gate',async t=>{
  await admin('login',{key})
  const {today}=await admin('list')
  const cards=Array.from({length:7},()=>({prompt:'Test',answers:['yes','correct'],seconds:5,effect:'plain'}))
- const pic=await admin('upload',readFileSync('public/king.png'),'image/png')
+ const pic=await admin('upload',Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7ZkAAAAASUVORK5CYII=','base64'),'image/png')
  const scheduled={title:'Later',date:today,time:'23:59',cards:[{...cards[0],asset:pic.id,effect:'pixel'},...cards.slice(1)]}
  await assert.rejects(admin('publish',{...scheduled,time:'25:30'}))
  const draft=await admin('save',scheduled)

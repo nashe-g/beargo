@@ -1,3 +1,4 @@
+import {seekReveal} from './reveal.js'
 import {balance,voice,stopTest,report} from './director.js'
 import {src,render} from './media.js'
 import {i} from './art.js'
@@ -5,7 +6,7 @@ const $=s=>document.querySelector(s),main=$('main'),modal=$('dialog')
 const e=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 let lib,g,n=0,dirty=false,tab='Games',timeout,month,working=false
 const blank=()=>({volume:100,loop:false,freeze:true,answers:[],seconds:10,start:0,clip:0,prompt:'',asset:'',effect:'plain',type:'text'})
-const logo='<a href="/admin" class="brand"><img src="/king.png">beargo<span>studio</span></a>'
+const logo='<a href="/admin" class="brand"><img src="/dash.svg">beargo<span>studio</span></a>'
 function note(msg){$('aside').textContent=msg;clearTimeout(timeout);timeout=setTimeout(()=>$('aside').textContent='',4000)}
 window.onbeforeunload=ev=>{if(dirty){ev.preventDefault();ev.returnValue=true}}
 async function request(op,payload={},file){
@@ -37,7 +38,7 @@ async function uploadFile(file){
 }
 window.onunhandledrejection=ev=>note(ev.reason.message)
 function login(){
- main.innerHTML=`<form id="login"><img class="mascot" src="/king.png"><h1>Studio<span>.</span></h1><p>Behind the scenes at beargo.</p><label>Studio key<input required type="password" autocomplete="current-password" id="key"></label><button class="primary">Sign in ${i('next')}</button><small>Server owner? See data/studio.key or your STUDIO_KEY setting.</small><a href="/">Back to beargo</a></form>`
+ main.innerHTML=`<form id="login"><img class="mascot" src="/dash.svg"><h1>Studio<span>.</span></h1><p>Behind the scenes at beargo.</p><label>Studio key<input required type="password" autocomplete="current-password" id="key"></label><button class="primary">Sign in ${i('next')}</button><small>Server owner? See data/studio.key or your STUDIO_KEY setting.</small><a href="/">Back to beargo</a></form>`
  $('#login').onsubmit=async ev=>{ev.preventDefault();await request('login',{key:$('#key').value});await dashboard()}
 }
 const clock=t=>!t||t==='now'?'Now':t
@@ -53,7 +54,7 @@ function create(date=''){
 async function dashboard(){
  stopTest();lib=await request('list');dirty=false;g=null;month??=lib.today.slice(0,7)
  main.innerHTML=top('<a href="/" target="_blank">Player ↗</a><button id="logout">Log out</button>')+`
- <section><div class="banner row"><div><small>STUDIO / ${lib.today} / ${e(lib.zone)}</small><h1>The drop desk<span>.</span></h1><p>${lib.games.filter(x=>status(x)==="live").length} live &nbsp; / &nbsp; ${lib.games.filter(x=>status(x)==="scheduled").length} scheduled &nbsp; / &nbsp; ${lib.games.filter(x=>status(x)==="draft").length} drafts</p><img src="/king.png" alt=""></div><button class="primary" id="new">+ New game</button></div>
+ <section><div class="banner row"><div><small>STUDIO / ${lib.today} / ${e(lib.zone)}</small><h1>The drop desk<span>.</span></h1><p>${lib.games.filter(x=>status(x)==="live").length} live &nbsp; / &nbsp; ${lib.games.filter(x=>status(x)==="scheduled").length} scheduled &nbsp; / &nbsp; ${lib.games.filter(x=>status(x)==="draft").length} drafts</p><img src="/dash.svg" alt=""></div><button class="primary" id="new">+ New game</button></div>
  <nav class="tabs">${['Games','Calendar','Media','Question bank','Analytics'].map(t=>`<button class="${tab===t?'on':''}">${t}</button>`).join('')}</nav>
  <div id="content"></div></section>`
  action('#new',()=>create())
@@ -70,7 +71,7 @@ async function dashboard(){
   ${x.state==='draft'?'':'<button data-copy="'+j+'">Duplicate</button>'}
   ${x.state==='released'?'<button data-down="'+j+'">Take down</button>':''}
   <button data-delete="${j}">Delete</button></article>`).join(''):
-  '<div class="empty"><img src="/king.png"><h2>Your first drop starts here.</h2><p>Mix videos, photos, audio and text. Set the order, then play it before anyone else.</p><button id="first" class="primary">Create first game</button></div>'
+  '<div class="empty"><img src="/dash.svg"><h2>Your first drop starts here.</h2><p>Mix videos, photos, audio and text. Set the order, then play it before anyone else.</p><button id="first" class="primary">Create first game</button></div>'
   action('#first',()=>create())
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editGame(lib.games[b.dataset.edit]))
   document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>openGame(lib.games[b.dataset.copy],true))
@@ -160,7 +161,7 @@ function library(mode){
  modal.showModal()
 }
 const label=(name,key,type='text',max=120)=>`<label>${name}<input id="${key}" type="${type}" maxlength="${max}"></label>`
-const options=(key,values)=>'<select id="'+key+'">'+values.map(x=>'<option>'+x+'</option>').join('')+'</select>'
+const options=(key,values)=>'<select id="'+key+'">'+values.map(x=>'<option value="'+x+'">'+(x==='violet'?'Track orange':x)+'</option>').join('')+'</select>'
 function edit(){
  stopTest()
  for(const c of g.cards){delete c.difficulty;c.seconds=10;c.volume??=100;c.loop??=!c.start&&!c.clip;c.freeze??=true}
@@ -190,7 +191,7 @@ function edit(){
  ${av?'<div class="row"><label>Volume<input type="range" id="volume" min="0" max="100"></label><label>Repeat<input id="loop" type="checkbox"></label>'+(q.type==='video'?'<label>Hold last frame<input id="freeze" type="checkbox"></label>':'')+'</div>':''}
  ${label('Answer sheet punchline (optional)','after','text',100)}
  <small>${av?'Set Clip to 0 for full playback. For a freeze, set a clip length and turn off Repeat.':'For photos, try a slow reveal.'} Use media you have permission to share.</small></article>
- <article class="viewer ${g.theme}"><div class="row"><b id="vtitle"></b><button id="refresh">↻</button></div><div id="object"></div><b id="solution"></b><small id="warning"></small></article></div></section>`
+ <article class="viewer ${g.theme}"><div class="row"><b id="vtitle"></b><button aria-label="Restart preview" id="refresh">↻</button></div><div id="object"></div><label id="scrub" hidden>Reveal preview <output></output><input type="range" min="0" max="10000" step="50" value="0"></label><b id="solution"></b><small id="warning"></small></article></div></section>`
  function statusLine(){ $('#saved').textContent=dirty?'Unsaved changes':g.id?'Saved':'New draft' }
  statusLine()
  function update(){
@@ -204,7 +205,24 @@ function edit(){
    m.onerror=()=>$('#warning').textContent='Cannot decode. Try a different format.'
    if(m.play){m.controls=true;m.onloadedmetadata=()=>{if(q.start>=m.duration)$('#warning').textContent='Start is past the end of this clip.'}}
   }
-  box.style.setProperty('--speed',q.seconds*.87+'s');void box.offsetWidth;box.className=q.effect
+  box.className=q.effect
+  const scrub=$('#scrub'),range=scrub.querySelector('input'),readout=scrub.querySelector('output')
+  scrub.hidden=q.type!=='image'||q.effect==='plain'
+  if(!scrub.hidden){
+   const showTime=t=>{range.value=t;readout.textContent=(t/1000).toFixed(1)+'s'}
+   showTime(0)
+   range.oninput=()=>{seekReveal(m,Number(range.value));showTime(Number(range.value))}
+   m.addEventListener('load',()=>{
+    const start=performance.now()
+    function tick(){
+     if(!m.isConnected||m.manual)return
+     const t=performance.now()-start
+     showTime(Math.min(10000,t))
+     if(t<10000)requestAnimationFrame(tick)
+    }
+    tick()
+   },{once:true})
+  }
   if($('#freeze'))$('#freeze').disabled=q.loop||!q.clip
   $('.viewer').className='viewer '+g.theme
  }

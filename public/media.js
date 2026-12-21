@@ -1,3 +1,4 @@
+import {attach} from './reveal.js'
 export const src=id=>'/asset/'+id
 export function render(target,q){
  target.replaceChildren()
@@ -38,27 +39,7 @@ export function render(target,q){
    }
   }
   target.append(media)
-  if(q.type==='image'&&q.effect==='pixel'){
-   media.addEventListener('load',()=>{
-    if(!media.isConnected)return
-    const canvas=document.createElement('canvas')
-    canvas.className='pixels'
-    canvas.style.aspectRatio=media.naturalWidth+'/'+media.naturalHeight
-    const ctx=canvas.getContext('2d')
-    media.hidden=true;media.style.display='none';target.append(canvas)
-    let level=0
-    const advance=()=>{
-     if(!canvas.isConnected)return
-     if(level===6){media.style.display='';media.hidden=false;canvas.remove();return}
-     const scale=(10*2**level++)/Math.max(media.naturalWidth,media.naturalHeight)
-     canvas.width=Math.max(1,Math.round(media.naturalWidth*scale))
-     canvas.height=Math.max(1,Math.round(media.naturalHeight*scale))
-     ctx.drawImage(media,0,0,canvas.width,canvas.height)
-     setTimeout(advance,q.seconds*130)
-    }
-    advance()
-   })
-  }
+  if(q.type==='image')attach(media,q)
   if(q.type==='audio'){
    const bars=document.createElement('div')
    bars.className='bars'

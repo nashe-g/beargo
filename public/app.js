@@ -50,7 +50,7 @@ export function layout(content){
 }
 const previewId=new URLSearchParams(location.search).get('preview')
 let selected,previewGame
-const mark='<img class="king" src="/king.png" alt="">'
+const mark='<img class="king" src="/dash.svg" alt="">'
 const sparkle='<svg class="spark" viewBox="0 0 80 80"><path fill="currentColor" d="M40 0Q41 38 80 40Q42 42 40 80Q38 42 0 40Q38 38 40 0"/></svg>'
 const types=g=>g.types.map(t=>({image:'Photo',audio:'Audio',video:'Video',text:'Text'})[t]).join(' + ')
 const stickers=`<span class="orb">✳</span><span class="sketch">${sparkle}${sparkle}</span><span class="bubble">?!</span>`
@@ -197,7 +197,7 @@ function share(){
   const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
   canvas.width=1080;canvas.height=1920
   g.fillStyle='#9427ff';g.fillRect(0,0,1080,1920)
-  const img=new Image();img.src='/king.png';await img.decode();g.drawImage(img,115,310,850,850)
+  const img=new Image();img.src='/dash.svg';await img.decode();g.drawImage(img,115,310,850,850)
   g.fillStyle='#100b16';g.fillRect(0,1179,1080,800);g.textAlign='center'
   const text=(s,y,z,c)=>{g.font=z+'px Pop';g.fillStyle=c;g.fillText(s,540,y,950)}
   text('beargo.',235,138,'#100b16');text(room.title,1310,74,'#fffaf0')

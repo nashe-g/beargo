@@ -1,3 +1,4 @@
+import {seekReveal} from './reveal.js'
 import {backing,hit,stopBeat,wake} from './beat.js'
 import {render} from './media.js'
 import {i} from './art.js'
@@ -44,8 +45,8 @@ export async function watch(user,local,api,esc,face){
   <div class="segments">${cards.map(()=>'<i></i>').join('')}</div>
   ${video?'':'<div class="standin">'+face(user)+'</div>'}
   <div class="reaction" hidden>✕ Try again</div>
-  <section><div id="object"></div><strong></strong></section>
-  <div class="signoff" hidden><img src="/king.png" alt=""><b>beargo.</b><span>${handle}</span>
+  <section><div class="laneTag"><img src="/paw.svg" alt="">beargo.</div><div id="object"></div><strong></strong></section>
+  <div class="signoff" hidden><img src="/dash.svg" alt=""><b>beargo.</b><span>${handle}</span>
   <strong>${user.correct}/${cards.length} · ${(user.score/1000).toFixed(1)}s</strong></div>
   <div class="transport"><small></small><input aria-label="Seek replay" type="range" min="0" max="1000" value="0"><button class="toggle">Play</button></div></div>`
   const el=s=>modal.querySelector(s),v=el('video'),bar=el('input')
@@ -68,6 +69,7 @@ export async function watch(user,local,api,esc,face){
     el('#object').className=q.effect
     el('#object').style.setProperty('--speed',q.seconds*.87+'s')
    }
+   seekReveal(m,t-row.at)
    const mark=row.at+row.used
    const revealed=t>=mark
    if(revealed&&m?.paused===false)m.pause()

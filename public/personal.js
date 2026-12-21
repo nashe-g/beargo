@@ -1,3 +1,4 @@
+import {makeVideo} from './vertical.js'
 import {evaluate} from './clock.js'
 import {bear,colors,i} from './art.js'
 import {prefs} from './beat.js'
@@ -29,12 +30,13 @@ export function popup(html){
 dialog.onclick=e=>{if(e.target===dialog&&e.offsetX<0)dialog.close()}
 const logo='<a class="logo" href="/"><img src="/paw.svg" alt="">beargo<span>.</span></a>'
 export function layout(content){
+ main.className=''
  document.body.className=''
  main.innerHTML=`<header>${logo}<nav>
  <button id="help" aria-label="How to play">${i('question')}<span>How to play</span></button>
  <button class="round" id="sound" aria-label="Toggle sound">${i(prefs.music||prefs.sound?'sound':'mute')}</button>
- <button class="round user" id="user" aria-label="Your profile">${bear('#fff5d8',1)}</button></nav></header>${content}
- <footer>beargo. <span>For the group chat.</span><a href="/admin">Studio ↗</a><button id="privacy">Privacy</button></footer>`
+ <button class="round user" id="user" aria-label="Your profile"><img src="/dash.svg" alt=""></button></nav></header>${content}
+ <footer>beargo. <span>One take. Out loud.</span><a href="/admin">Studio ↗</a><button id="privacy">Privacy</button></footer>`
  $('#help').onclick=()=>popup('<h2>Beat my time</h2><h3>Say what you see.</h3><p>Turn on your camera and microphone. Everyone gets the same clues in the same order. You have up to 70 seconds. Keep guessing or say “pass” for a two-second penalty.</p><h3>Accuracy first.</h3><p>More right answers wins. Tied? Faster time wins. Play once per edition, then open any friend’s link to compare and unlock their shared replay.</p>')
  $('#sound').onclick=()=>{
   popup('<h2>Game audio</h2><p>Clue audio always follows your device volume.</p><label class="option"><input type="checkbox" id="music">Music</label><label class="option"><input type="checkbox" id="effects">Sound effects</label>')
@@ -52,10 +54,8 @@ export function layout(content){
 }
 const previewId=new URLSearchParams(location.search).get('preview')
 
-const mark='<img class="king" src="/king.png" alt="">'
-const sparkle='<svg class="spark" viewBox="0 0 80 80"><path fill="currentColor" d="M40 0Q41 38 80 40Q42 42 40 80Q38 42 0 40Q38 38 40 0"/></svg>'
+const mark='<img class="king" src="/dash.svg" alt="">'
 const types=g=>g.types.map(t=>({image:'Photo',audio:'Audio',video:'Video',text:'Text'})[t]).join(' + ')
-const stickers=`<span class="orb">✳</span><span class="sketch">${sparkle}${sparkle}</span><span class="bubble">?!</span>`
 function art(g){return g?.cover?`<img class="cover" src="/asset/${g.cover}" alt="">`:mark}
 async function home(){
  if(previewId){
@@ -72,10 +72,10 @@ async function home(){
  <div class="words">
  <div class="eyebrow"><em></em> ${lead?lead.date?'TODAY’S DROP':'OPEN CHALLENGE':'BETWEEN DROPS'}</div>
  <h1 class="${lead?.title.length>18?'long':''}">${lead?esc(lead.title):'No drops <br>yet<span>.</span>'}</h1>
- <p>${lead?esc(lead.teaser)||'One run. 70 seconds. Send your time to the group chat.':upcoming?'Next game on '+new Date(upcoming+'T12:00:00Z').toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'})+'. Bring the group chat.':'When the next game drops, bring your group chat.'}</p>
- ${lead?`<div class="format">${lead.count} clues &nbsp; / &nbsp; ${types(lead)}</div><button class="btn" data-game="0">${i('play')} ${lead.played?'View my run':'Play now'}</button>`:'<button class="btn" id="rules">How it works '+i('next')+'</button>'}
+ <p>${lead?esc(lead.teaser)||'Say the answers out loud. Get more right, then beat the clock.':upcoming?'Next game on '+new Date(upcoming+'T12:00:00Z').toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'})+'. Bring the group chat.':'When the next game drops, bring your group chat.'}</p>
+ ${lead?`<div class="format">${lead.count} clues &nbsp; / &nbsp; ${types(lead)} &nbsp; / &nbsp; 70s</div><button class="btn" data-game="0">${i('play')} ${lead.played?'View my run':'Play now'}</button>`:'<button class="btn" id="rules">How it works '+i('next')+'</button>'}
  </div>
- <div class="heroSticker ${lead?.cover?'photo':''}">${art(lead)}${stickers}<span class="tape">${lead?'BEAT ME':'BRB'}</span></div></section>
+ <div class="heroSticker ${lead?.cover?'photo':''}">${art(lead)}${lead?.cover?mark:''}</div></section>
  ${games.length>1?'<div class="section"><h2>More drops</h2></div><div class="feed">'+games.slice(1).map((g,k)=>`<button data-game="${k+1}" class="post ${g.theme}"><div>${art(g)}<span>${i('play')}</span></div><strong>${esc(g.title)}</strong><small>${g.count} clues · ${types(g)}</small></button>`).join('')+'</div>':''}
  ${recent.length?'<div class="recent"><h2>Your runs</h2>'+recent.map(x=>`<a class="line" href="/p/${x.id}">${i('play')} ${esc(x.title)} <b>${x.correct}/${x.count} · ${sec(x.score)}</b>${i('next')}</a>`).join('')+'</div>':''}`)
  if($('#rules'))$('#rules').onclick=()=>$('#help').click()
@@ -136,6 +136,7 @@ function setup(g){
  const bars=Array.from({length:23},()=>meter.appendChild(document.createElement('i')))
  const levels=Array(23).fill(0)
  function level(power){
+  if(meter.hidden)hint.textContent='Mic live'
   meter.hidden=false
   levels.shift();levels.push(power)
   bars.forEach((bar,j)=>bar.style.height=(4+28*levels[j])+'px')
@@ -233,13 +234,22 @@ function results(){
  <h2>${head}</h2>
  <div class="scoreblock"><div class="meface">${face(own())}</div><div><h1>${sec(me.score)}</h1><b>${me.correct}/${selected.count} correct · ${me.mode}</b></div></div>
  ${target?`<div class="goal">${face(target)} <span>${esc(target.name)} · ${target.mode}</span><b>${metric(target)}</b></div><p>${same?reason:'Voice and keyboard runs aren’t ranked against each other.'}</p>`:''}
+ <div class="splits"></div><div class="splitLabel"></div>
  <button class="btn" id="send">${i('share')} Share my time</button>
  ${target?.video?'<button class="line" id="friend">'+i('play')+' Watch '+esc(target.name)+'’s run '+i('next')+'</button>':''}
  <button class="line" id="own">${i('play')} ${local?.clip||me.video?'Watch my run':'Replay my clues'} ${i('next')}</button>
+ ${local?.clip?.type.startsWith('video')&&window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream&&window.AudioContext?'<button class="line" id="export">'+i('save')+' Make vertical video '+i('next')+'</button>':''}
  <details class="breakdown"><summary>Answer sheet</summary><div></div></details>
  ${me.shared?'<button class="alternate" id="remove">Make private & delete shared media</button>':'<small>Private until you share</small>'}
  </article>`)
  theme()
+ const splits=$('.splits'),label=$('.splitLabel')
+ api('view',{id:me.id}).then(({rows})=>{
+  if(!splits.isConnected)return
+  splits.innerHTML=rows.map(r=>'<span class="'+(r.ok?'ok':'')+'">'+(r.ok?sec(r.used):r.pass?'Pass':'Time')+'</span>').join('')
+  const best=rows.reduce((i,r,j)=>r.ok&&(i<0||r.used<rows[i].used)?j:i,-1)
+  if(best>=0)label.textContent='Fastest answer · Clue '+(best+1)+' in '+sec(rows[best].used)
+ }).catch(()=>{})
  $('#own').onclick=()=>watch(own(),local?.clip,api,esc,face)
  if($('#friend'))$('#friend').onclick=()=>watch(target,null,api,esc,face)
  $('.breakdown').ontoggle=async e=>{
@@ -249,6 +259,10 @@ function results(){
    const {cards,rows}=await api('view',{id:me.id})
    box.innerHTML=rows.map((r,j)=>'<p><b>'+(j+1)+'. '+esc(cards[j].answers[0])+'</b> · '+(r.ok?'✓':r.pass?'Pass':'Time')+' · '+sec(r.cost)+(cards[j].after?'<br>'+esc(cards[j].after):'')+'</p>').join('')
   }catch(err){box.textContent=err.message}
+ }
+ if($('#export'))$('#export').onclick=()=>{
+  popup('<h2>Make a video</h2><p>Includes your face, voice, clues and answers. Only post media you have permission to share.</p><p>Keep this tab open for one replay. Your video stays on this device.</p><button class="btn" id="make">Create video</button>')
+  $('#make').onclick=()=>makeVideo(dialog,own(),local.clip,selected.title,api)
  }
  $('#send').onclick=share
  if($('#remove'))$('#remove').onclick=async()=>{
@@ -305,35 +319,30 @@ async function drawCard(user){
  await document.fonts.ready
  const c=document.createElement('canvas');c.width=c.height=1080
  const g=c.getContext('2d')
- const gradient=g.createLinearGradient(0,0,1080,1080)
- gradient.addColorStop(0,'#4014ff');gradient.addColorStop(.54,'#a900f0');gradient.addColorStop(1,'#ff249d')
- g.fillStyle=gradient;g.fillRect(0,0,1080,1080)
- g.fillStyle='#ffffff22'
- for(let y=16;y<1080;y+=32)for(let x=16;x<1080;x+=32)g.fillRect(x,y,3,3)
- const accent='#d3ff49'
- function write(text,x,y,size,color,max){
-  g.font='700 '+size+'px Pop, sans-serif';g.fillStyle=color;g.textAlign='center'
+ const ink='#171815',paper='#fff9ed',orange='#ff673b'
+ function block(color,x,y,w,h){g.fillStyle=color;g.fillRect(x,y,w,h)}
+ function write(text,x,y,size,color,max,align='left'){
+  g.font='700 '+size+'px Pop, sans-serif';g.fillStyle=color;g.textAlign=align
   g.fillText(text,x,y,max)
  }
- function sticker(x,y,width,height,color,angle,text,size,ink){
-  g.save();g.translate(x,y);g.rotate(angle)
-  g.fillStyle=color;g.beginPath();g.roundRect(-width/2,-height/2,width,height,height/2);g.fill()
-  write(text,0,size*.34,size,ink,width-44);g.restore()
- }
- write('beargo.',195,130,87,'white',302)
- sticker(795,96,455,100,accent,.047,'BEAT MY TIME ↗',45,'#121018')
- g.fillStyle='#110e19';g.beginPath();g.roundRect(48,185,984,830,75);g.fill()
- const img=new Image();img.src=user.photo||'/king.png';await img.decode()
- g.save();g.translate(318,504);g.rotate(-.09)
- g.fillStyle='white';g.beginPath();g.arc(0,0,229,0,Math.PI*2);g.fill()
- g.beginPath();g.arc(0,0,218,0,Math.PI*2);g.clip()
- g.drawImage(img,-218,-218,436,436);g.restore()
- sticker(323,722,426,96,'white',-.065,'@'+user.name.replace(/^@+/,''),51,'#110e19')
- write('TIME TO BEAT',777,386,39,'#d6caea',394)
- write(sec(user.score),775,548,160,accent,421)
- sticker(778,644,376,91,'#3d294f',.047,user.correct+'/'+selected.count+' correct',49,'white')
- g.strokeStyle='#ffffff35';g.lineWidth=3;g.beginPath();g.moveTo(110,822);g.lineTo(970,822);g.stroke()
- write(selected.title,540,938,60,'white',890)
+ const [img,paw]=await Promise.all([user.photo||'/dash.svg','/paw.svg'].map(async src=>{
+  const im=new Image();im.src=src;await im.decode();return im
+ }))
+ block(paper,0,0,1080,1080)
+ g.drawImage(paw,48,36,72,72)
+ write('beargo.',130,98,71,ink,290)
+ write('BEAT MY TIME',1024,87,38,ink,450,'right')
+ block(orange,0,146,1080,538)
+ g.save()
+ g.beginPath();g.roundRect(42,182,466,466,60);g.clip()
+ g.drawImage(img,42,182,466,466);g.restore()
+ write(user.correct+'/'+selected.count,783,460,215,ink,436,'center')
+ write('CORRECT',783,562,45,ink,390,'center')
+ block(ink,0,684,1080,236)
+ write(sec(user.score),44,862,163,paper,536)
+ write('@'+user.name.replace(/^@+/,''),1032,814,52,paper,410,'right')
+ write('beargo.pro',1032,870,37,orange,410,'right')
+ write(selected.title,540,1022,59,ink,974,'center')
  let card=c.toDataURL('image/jpeg',.89)
  if(card.length>=850000)card=c.toDataURL('image/jpeg',.68)
  return card
