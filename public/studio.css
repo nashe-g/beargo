@@ -150,3 +150,4 @@ body,body:has(#login){background:#fff9ed}
 #scrub[hidden]{display:none}
 #scrub output{float:right;font-variant-numeric:tabular-nums}
 #scrub input{display:block;accent-color:#fd6837;width:100%;padding:0;cursor:ew-resize}
+@media(prefers-reduced-motion:reduce){img[src="/dash.svg"]{content:url("/still.svg")}}

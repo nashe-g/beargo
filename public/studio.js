@@ -6,7 +6,7 @@ const $=s=>document.querySelector(s),main=$('main'),modal=$('dialog')
 const e=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 let lib,g,n=0,dirty=false,tab='Games',timeout,month,working=false
 const blank=()=>({volume:100,loop:false,freeze:true,answers:[],seconds:10,start:0,clip:0,prompt:'',asset:'',effect:'plain',type:'text'})
-const logo='<a href="/admin" class="brand"><img src="/dash.svg">beargo<span>studio</span></a>'
+const logo='<a href="/admin" class="brand"><img src="/still.svg">beargo<span>studio</span></a>'
 function note(msg){$('aside').textContent=msg;clearTimeout(timeout);timeout=setTimeout(()=>$('aside').textContent='',4000)}
 window.onbeforeunload=ev=>{if(dirty){ev.preventDefault();ev.returnValue=true}}
 async function request(op,payload={},file){

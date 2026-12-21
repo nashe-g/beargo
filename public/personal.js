@@ -35,7 +35,7 @@ export function layout(content){
  main.innerHTML=`<header>${logo}<nav>
  <button id="help" aria-label="How to play">${i('question')}<span>How to play</span></button>
  <button class="round" id="sound" aria-label="Toggle sound">${i(prefs.music||prefs.sound?'sound':'mute')}</button>
- <button class="round user" id="user" aria-label="Your profile"><img src="/dash.svg" alt=""></button></nav></header>${content}
+ <button class="round user" id="user" aria-label="Your profile"><img src="/still.svg" alt=""></button></nav></header>${content}
  <footer>beargo. <span>One take. Out loud.</span><a href="/admin">Studio ↗</a><button id="privacy">Privacy</button></footer>`
  $('#help').onclick=()=>popup('<h2>Beat my time</h2><h3>Say what you see.</h3><p>Turn on your camera and microphone. Everyone gets the same clues in the same order. You have up to 70 seconds. Keep guessing or say “pass” for a two-second penalty.</p><h3>Accuracy first.</h3><p>More right answers wins. Tied? Faster time wins. Play once per edition, then open any friend’s link to compare and unlock their shared replay.</p>')
  $('#sound').onclick=()=>{
