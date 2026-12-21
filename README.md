@@ -63,7 +63,7 @@ The app ships with **zero games**. The first screen says “No drops yet.” The
 
 ## Studio workflow
 
-- Select a calendar day and release time in the displayed editorial time zone. A daily release ends at local midnight. The default is 00:00. Open games ignore the time. A date today with a time already past goes live immediately. An existing game remains on its original schedule until archived.
+- Select a calendar day and release time in the displayed editorial time zone. A daily release ends at local midnight. Choose Now to go live as soon as you publish. A future date with Now goes live at midnight of that day. Open games ignore the clock and go live on publish. A date today with a time already past goes live immediately. Take a game down to edit it, then publish again.
 - Use the preset theme. Add text, emoji or media with an optional overlaid prompt. Combine zoom, blur, silhouette or pixel reveals across photo clues.
 - Drag clues into order or use the arrows. Each clue has its own 5, 8, 10 or 12 second clock. If a player does not answer in time, that clue clock runs out. Expand the notes row for missing answers or alias conflicts.
 - Enter alternatives as comma-separated aliases. Expand Test voice for the same English phrase matcher used by the game. Try different pronunciations and add common transcriptions. The typed transcript test also works without microphone access.

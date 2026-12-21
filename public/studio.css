@@ -98,6 +98,8 @@ header{padding:12px 4%;box-shadow:0 2px 15px #30125806}
 .settings{display:grid;grid-template-columns:1.25fr 1.6fr .8fr 1fr .95fr .94fr;padding:18px;gap:12px}
 .settings>*{min-width:0}
 .settings input,.settings select{height:46px;min-width:0;padding:10px}
+.settings label:has(#when){display:grid;gap:6px}
+.settings #time{margin-top:0}
 #cover{min-height:46px}
 .notes{margin:16px 0;background:#201930;padding:14px 18px;color:white;border-radius:20px;font-size:14px}
 summary{font-weight:700;cursor:pointer}

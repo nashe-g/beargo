@@ -40,13 +40,15 @@ function login(){
  main.innerHTML=`<form id="login"><img class="mascot" src="/king.png"><h1>Studio<span>.</span></h1><p>Behind the scenes at beargo.</p><label>Studio key<input required type="password" autocomplete="current-password" id="key"></label><button class="primary">Sign in ${i('next')}</button><small>Server owner? See data/studio.key or your STUDIO_KEY setting.</small><a href="/">Back to beargo</a></form>`
  $('#login').onsubmit=async ev=>{ev.preventDefault();await request('login',{key:$('#key').value});await dashboard()}
 }
-const status=x=>x.state!=='released'?x.state:x.date&&(x.date>lib.today||x.date===lib.today&&(x.time||'00:00')>lib.minute)?'scheduled':x.date&&x.date<lib.today?'ended':'live'
+const clock=t=>!t||t==='now'?'Now':t
+const due=t=>!t||t==='now'||t<=lib.minute
+const status=x=>x.state!=='released'?x.state:x.date&&(x.date>lib.today||x.date===lib.today&&!due(x.time))?'scheduled':x.date&&x.date<lib.today?'ended':'live'
 const action=(s,cb)=>{const el=$(s);if(el)el.onclick=cb}
 function top(tools=''){
  return '<header>'+logo+'<nav>'+tools+'</nav></header>'
 }
 function create(date=''){
- g={title:'',date,time:'00:00',teaser:'',theme:'violet',cover:'',cards:[blank()]};dirty=false;n=0;edit()
+ g={title:'',date,time:date&&date>lib.today?'00:00':'now',teaser:'',theme:'violet',cover:'',cards:[blank()]};dirty=false;n=0;edit()
 }
 async function dashboard(){
  stopTest();lib=await request('list');dirty=false;g=null;month??=lib.today.slice(0,7)
@@ -61,7 +63,7 @@ async function dashboard(){
  if(tab==='Games'){
   out.innerHTML=lib.games.length?lib.games.map((x,j)=>`<article class="game">
   <div class="thumb ${x.theme}">${x.cover?'<img src="'+src(x.cover)+'">':i('play')}</div>
-  <div class="wide"><b>${e(x.title)||'Untitled'}</b><small>${x.date?x.date+' · '+(x.time||'00:00'):'Open play'} · ${x.cards.length} clues</small></div>
+  <div class="wide"><b>${e(x.title)||'Untitled'}</b><small>${x.date?x.date+' · '+clock(x.time):'Open play'} · ${x.cards.length} clues</small></div>
   <mark class="${status(x)}">${status(x)}</mark>
   <small>${x.stats.finishes} / ${x.stats.starts} finished<br>${x.stats.avg==null?'—':(x.stats.avg/1000).toFixed(1)+'s'} avg.</small>
   <button data-edit="${j}">Edit</button>
@@ -85,7 +87,7 @@ async function dashboard(){
   const dt=new Date(month+'-01T00:00Z'),start=dt.getUTCDay(),days=new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,0)).getUTCDate()
   out.innerHTML='<div class="row"><button id="last">←</button><h2>'+month+'</h2><button id="next">→</button></div><p>Choose a day to draft a daily game. Set the release time in '+e(lib.zone)+'.</p><div class="calendar">'+Array.from('SMTWTFS',x=>'<b>'+x+'</b>').join('')+'<div></div>'.repeat(start)+Array.from({length:days},(_,i)=>{
    const date=month+'-'+String(i+1).padStart(2,'0'),game=lib.games.find(y=>y.date===date&&y.state==='released')||lib.games.find(y=>y.date===date&&y.state==='draft')
-   return '<button data-day="'+date+'" class="'+(date===lib.today?'today':'')+'">'+(i+1)+'<small>'+(game?e(game.title)+' · '+(game.time||'00:00')+' · '+status(game):'+')+'</small></button>'
+   return '<button data-day="'+date+'" class="'+(date===lib.today?'today':'')+'">'+(i+1)+'<small>'+(game?e(game.title)+' · '+clock(game.time)+' · '+status(game):'+')+'</small></button>'
   }).join('')+'</div>'
   for(const [id,d] of [['#last',-1],['#next',1]])action(id,()=>{dt.setUTCMonth(dt.getUTCMonth()+d);month=dt.toISOString().slice(0,7);dashboard()})
   document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
@@ -104,7 +106,7 @@ async function dashboard(){
  if(tab==='Question bank')bank(out)
 }
 function openGame(x,copy=false){
- g=structuredClone(x);delete g.stats;g.time??='00:00';delete g.accent
+ g=structuredClone(x);delete g.stats;g.time??=g.date?'00:00':'now';delete g.accent
  if(copy){delete g.id;g.date='';g.title=g.title.slice(0,50)+' copy';dirty=true}
  n=0;edit()
 }
@@ -168,9 +170,9 @@ function edit(){
  <section class="editor"><div class="row"><h2>Drop editor</h2><small id="saved"></small></div>
  <div class="settings">${label('Game title','title','text',58)}${label('Short hook','teaser','text',140)}
  <label>Accent${options('theme',['violet','pink','ice','lime'])}</label>
- ${label('Daily date','date','date')}${label('Release time','time','time')}
+ ${label('Daily date','date','date')}<label>Release time<select id="when"><option value="now">Now</option><option value="at">Choose a time</option></select>${g.time==='now'?'':'<input id="time" type="time">'}</label>
  <button id="cover">${g.cover?'<img src="'+src(g.cover)+'"> Change cover':'+ Cover image'}</button></div>
- <small>${e(lib.zone)} · Daily games end at midnight. Leave the date blank for open play.</small>
+ <small>${e(lib.zone)} · Daily games end at midnight. Leave the date blank for open play. Choose Now to go live as soon as you publish.</small>
  <details id="checks" class="notes" hidden></details>
  <div class="workspace">
  <article class="sequence"><div class="row"><b>Clues · ${g.cards.length}/7</b><button id="add">+ Add</button></div>
@@ -218,6 +220,16 @@ function edit(){
    if(id==='seconds')$('[data-index="'+n+'"] small').textContent=q.seconds+'s'
    dirty=true;statusLine();update()
    if(id==='answers')$('[data-index="'+n+'"]').firstChild.textContent=(n+1)+'. '+(q.answers[0]||q.type)
+   if(id==='date'&&g.date&&g.date>lib.today&&g.time==='now'){g.time='00:00';edit()}
+  }
+ }
+ const when=$('#when')
+ if(when){
+  when.value=g.time==='now'?'now':'at'
+  when.onchange=()=>{
+   g.time=when.value==='now'?'now':(/^\d\d:\d\d$/.test(g.time)?g.time:lib.minute)
+   if(g.time==='now'&&g.date&&g.date>lib.today)g.date=lib.today
+   dirty=true;edit()
   }
  }
  document.querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>{n=Number(b.dataset.index);edit()})
@@ -264,7 +276,7 @@ function edit(){
  })
  action('#publish',async()=>{
   if(g.cards.length!==7)return note('Add exactly seven clues to publish. You can save or rehearse a shorter draft.')
-  if(!confirm('Publish “'+g.title+'” with '+g.cards.length+' clues '+(g.date?'on '+g.date+' at '+g.time+' in '+lib.zone:'now for open play')+'? The order and answers will be locked.'))return
+  if(!confirm('Publish “'+g.title+'” with '+g.cards.length+' clues '+(g.time==='now'||!g.date?'now':g.date===lib.today?'today at '+g.time+' in '+lib.zone:'on '+g.date+' at '+g.time+' in '+lib.zone)+'? The order and answers will be locked.'))return
   await save(true);await dashboard();note('Published')
  })
 }

@@ -43,18 +43,23 @@ export async function studio({db,store}){
   return row?.expires>Date.now()
  }
  const issued=id=>db.one('select * from issues where id=?',id)
- const released=r=>!r.slot||r.slot<today()||r.slot===today()&&(JSON.parse(r.body).time||'00:00')<=minute()
+ const due=time=>!time||time==='now'||time<=minute()
+const released=r=>!r.slot||r.slot<today()||r.slot===today()&&due(JSON.parse(r.body).time)
  const live=r=>r?.state==='released'&&(!r.slot||r.slot===today()&&released(r))
  const decode=row=>({...JSON.parse(row.body),id:row.id,date:row.slot,state:row.state,updated:row.updated})
  const library=async()=>(await db.all("select * from issues where state='released' and (slot='' or slot=?) order by slot desc,updated desc",today())).filter(live).map(decode)
  async function normalize(b,final){
   const g={title:text(b.title,58),teaser:text(b.teaser,140),cover:text(b.cover),date:text(b.date,10),theme:['violet','pink','ice','lime'].includes(b.theme)?b.theme:'violet',notes:text(b.notes,500)}
-  g.time=g.date&&b.time?String(b.time):'00:00'
-  must(/^([01]\d|2[0-3]):[0-5]\d$/.test(g.time),'Choose a valid release time')
+  g.time=g.date&&b.time?String(b.time):g.date?'00:00':'now'
+  must(g.time==='now'||/^([01]\d|2[0-3]):[0-5]\d$/.test(g.time),'Choose a valid release time')
   must(!g.date||/^\d{4}-\d\d-\d\d$/.test(g.date)&&Number.isFinite(Date.parse(g.date))&&new Date(g.date).toISOString().startsWith(g.date),'Invalid date')
   if(final){
    must(g.title,'Give the game a title')
    must(!g.date||g.date>=today(),'Pick today or a future date')
+   if(g.time==='now'){
+    if(!g.date||g.date===today())g.time=minute()
+    else g.time='00:00'
+   }
    if(g.date)must(!await db.one("select id from issues where slot=? and state='released'",g.date),'This date is already booked')
   }
   if(g.cover)must(await db.one("select * from assets where id=? and mime like 'image/%'",g.cover),'Choose an image for the cover')
